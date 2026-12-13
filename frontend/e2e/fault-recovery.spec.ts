@@ -18,7 +18,10 @@ test.describe('fault diagnosis and approved recovery', () => {
     // 1-2. start the simulation
     await page.getByRole('button', { name: /Start simulation/ }).click()
     await page.waitForFunction(
-      () => ((window as unknown as { __handlerGuard: { snapshot: () => { simTime: number } } }).__handlerGuard.snapshot()?.simTime ?? 0) > 12,
+      () =>
+        ((
+          window as unknown as { __handlerGuard: { snapshot: () => { simTime: number } } }
+        ).__handlerGuard.snapshot()?.simTime ?? 0) > 12,
       null,
       { timeout: 60_000 },
     )
@@ -40,7 +43,10 @@ test.describe('fault diagnosis and approved recovery', () => {
     // 5-6. run the diagnosis and review the agent's tool activity and explanation
     await page.getByTestId('run-diagnosis').click()
     await expect(page.getByTestId('diagnostic-report')).toBeVisible({ timeout: 60_000 })
-    await expect(page.getByTestId('diagnostic-report')).toHaveAttribute('data-root-cause', 'vacuum_leak_pick_arm')
+    await expect(page.getByTestId('diagnostic-report')).toHaveAttribute(
+      'data-root-cause',
+      'vacuum_leak_pick_arm',
+    )
     await expect(page.getByTestId('report-verdict')).toHaveText('Fault identified')
     await expect(page.getByTestId('report-evidence')).toContainText('kPa')
     await expect(page.getByTestId('report-alarms')).toContainText('VAC')
@@ -66,10 +72,16 @@ test.describe('fault diagnosis and approved recovery', () => {
     await pending.getByTestId('approve-btn').click()
 
     // 9. the simulator runs the recovery and returns to normal operation
-    await expect(page.locator('[data-testid="proposal-card"][data-status="Succeeded"]')).toHaveCount(1, { timeout: 60_000 })
+    await expect(page.locator('[data-testid="proposal-card"][data-status="Succeeded"]')).toHaveCount(1, {
+      timeout: 60_000,
+    })
     await page.waitForFunction(
       () => {
-        const s = (window as unknown as { __handlerGuard: { snapshot: () => { state: string; activeAlarms: unknown[] } } }).__handlerGuard.snapshot()
+        const s = (
+          window as unknown as {
+            __handlerGuard: { snapshot: () => { state: string; activeAlarms: unknown[] } }
+          }
+        ).__handlerGuard.snapshot()
         return s.state !== 'Faulted' && s.state !== 'Recovering' && s.activeAlarms.length === 0
       },
       null,
@@ -96,13 +108,19 @@ test.describe('fault diagnosis and approved recovery', () => {
     expect(errors).toEqual([])
   })
 
-  test('a failed first recovery is shown, the machine stays faulted and a second approval succeeds', async ({ page, request }) => {
+  test('a failed first recovery is shown, the machine stays faulted and a second approval succeeds', async ({
+    page,
+    request,
+  }) => {
     const errors = trackErrors(page)
     await openApp(page)
     await request.post('/api/simulation/speed', { data: { multiplier: 8 } })
     await page.getByRole('button', { name: /Start simulation/ }).click()
     await page.waitForFunction(
-      () => ((window as unknown as { __handlerGuard: { snapshot: () => { simTime: number } } }).__handlerGuard.snapshot()?.simTime ?? 0) > 12,
+      () =>
+        ((
+          window as unknown as { __handlerGuard: { snapshot: () => { simTime: number } } }
+        ).__handlerGuard.snapshot()?.simTime ?? 0) > 12,
       null,
       { timeout: 60_000 },
     )
@@ -112,9 +130,15 @@ test.describe('fault diagnosis and approved recovery', () => {
     await waitForState(page, 'Faulted')
 
     await page.getByTestId('run-diagnosis').click()
-    await expect(page.getByTestId('diagnostic-report')).toHaveAttribute('data-root-cause', 'axis_positioning_drift', { timeout: 60_000 })
+    await expect(page.getByTestId('diagnostic-report')).toHaveAttribute(
+      'data-root-cause',
+      'axis_positioning_drift',
+      { timeout: 60_000 },
+    )
     await page.getByTestId('approve-btn').click()
-    await expect(page.locator('[data-testid="proposal-card"][data-status="Failed"]')).toHaveCount(1, { timeout: 60_000 })
+    await expect(page.locator('[data-testid="proposal-card"][data-status="Failed"]')).toHaveCount(1, {
+      timeout: 60_000,
+    })
     await waitForState(page, 'Faulted')
     await expect(page.getByText(/Attempt 1: failed/)).toBeVisible()
 
@@ -122,7 +146,9 @@ test.describe('fault diagnosis and approved recovery', () => {
     const pending = page.locator('[data-testid="proposal-card"][data-status="Pending"]')
     await expect(pending).toHaveCount(1, { timeout: 60_000 })
     await pending.getByTestId('approve-btn').click()
-    await expect(page.locator('[data-testid="proposal-card"][data-status="Succeeded"]')).toHaveCount(1, { timeout: 60_000 })
+    await expect(page.locator('[data-testid="proposal-card"][data-status="Succeeded"]')).toHaveCount(1, {
+      timeout: 60_000,
+    })
     expect(errors).toEqual([])
   })
 

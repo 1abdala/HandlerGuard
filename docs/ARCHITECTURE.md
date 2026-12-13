@@ -148,9 +148,92 @@ SignalR connection), `store/` (Zustand: snapshot, rolling telemetry buffer, alar
 - **xUnit**: state machine, engine determinism, each fault, alarms, tools, rules, recovery policy,
   persistence (incl. restart), API integration through `WebApplicationFactory`, mock OpenAI server for the
   Semantic Kernel path.
-- **Evaluation harness** (xUnit category `Evaluation`): ≥30 scenarios; writes `docs/evaluation-results.json`.
+- **Evaluation harness** (xUnit category `Evaluation`): ≥30 scenarios; writes `docs/evaluation/benchmark-results.{md,json}`.
 - **Vitest**: panels, store, SignalR connection handling, approval interactions.
 - **Playwright**: full workflow (inject vacuum leak → diagnose → reject → repeat → approve → recovered →
   history), console-error check, screenshots for docs.
 - **Static**: `dotnet build -warnaserror` with analyzers, `dotnet format --verify-no-changes`, `tsc --noEmit`,
   ESLint, Prettier check.
+
+## 11. Diagrams
+
+### Component diagram
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React UI + R3F 3D twin] -- REST commands --> API
+    HUB[SignalR client] 
+  end
+  subgraph Backend[ASP.NET Core]
+    API[Minimal API endpoints] --> HOST[SimulationHost]
+    HOST --> ENG[SimulationEngine<br/>state machine, faults, telemetry]
+    BG[SimulationBackgroundService<br/>tick loop] --> ENG
+    BG -- snapshot/event/alarm --> SR[SignalR MachineHub]
+    SR --> HUB
+    API --> AGENT[DiagnosticAgent]
+    AGENT --> TB[DiagnosticToolbox<br/>8 tools, read-only]
+    TB --> DS[EngineDiagnosticDataSource<br/>no ground truth]
+    DS --> ENG
+    AGENT -.optional.-> SK[Semantic Kernel narrator<br/>OpenAI-compatible LLM]
+    AGENT --> REC[RecoveryService]
+    API --> REC
+    REC -- RecoveryAuthorization --> ENG
+    ENG --> REC2[SessionRecorder]
+    REC & REC2 & AGENT --> DB[(SQLite via EF Core)]
+  end
+```
+
+### Fault → diagnosis → recovery sequence
+
+```mermaid
+sequenceDiagram
+  actor Op as Operator
+  participant UI
+  participant API
+  participant Eng as SimulationEngine
+  participant Ag as DiagnosticAgent
+  participant Rec as RecoveryService
+  Op->>UI: Inject vacuum leak
+  UI->>API: POST /api/faults/inject
+  API->>Eng: InjectFault (ramp starts)
+  Eng-->>UI: snapshots: warning → Faulted, PickArm red
+  Op->>UI: Run diagnosis
+  UI->>API: POST /api/diagnostics/run
+  Ag->>Eng: read-only tool calls (state, telemetry, alarms, baseline...)
+  Ag-->>UI: agentProgress per tool, reportReady
+  Ag->>Rec: ProposeRecovery(action) → Pending proposal
+  Op->>UI: Approve (proposal id + action + operator)
+  UI->>API: POST /api/recovery/proposals/{id}/approve
+  Rec->>Rec: validate: pending, allowlist, matches proposal, machine Faulted, compatible with active alarms
+  Rec->>Eng: BeginRecovery(RecoveryAuthorization)
+  Eng-->>UI: Recovering → Idle/Loading, alarms cleared
+  Rec-->>UI: recoveryUpdated(Succeeded) + audit trail
+```
+
+### Machine state machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Loading
+  Loading --> Picking
+  Picking --> Moving
+  Picking --> Loading: failed pick, retry
+  Moving --> Testing
+  Moving --> Loading: device dropped, cycle aborted
+  Testing --> Sorting
+  Sorting --> Loading: next device
+  Sorting --> Idle: finish and idle
+  Idle --> Faulted
+  Loading --> Faulted
+  Picking --> Faulted
+  Moving --> Faulted
+  Testing --> Faulted
+  Sorting --> Faulted
+  Faulted --> Recovering: operator-approved recovery only
+  Recovering --> Idle: verified
+  Recovering --> Faulted: recovery failed
+```
+
+This mirrors the transition table in `MachineStateMachine`; a 64-pair test enforces that no other transition is possible.

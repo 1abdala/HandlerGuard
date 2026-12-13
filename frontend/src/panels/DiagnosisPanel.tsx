@@ -61,7 +61,7 @@ export function DiagnosisPanel() {
           data-testid="run-diagnosis"
           title={stopped ? 'Start the simulation first' : 'Investigate the current machine condition'}
         >
-          {running ? 'Investigating…' : '🔍 Run diagnosis'}
+          {running ? 'Investigating…' : 'Run diagnosis'}
         </button>
         <span
           className={`chip ${status?.llmConfigured ? 'chip-ok' : ''}`}

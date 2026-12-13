@@ -1,6 +1,6 @@
 {
   "summary": {
-    "runAt": "2026-12-13T07:50:13.0026558+00:00",
+    "runAt": "2026-12-13T09:32:17.4909737+00:00",
     "scenarios": 71,
     "faultScenarios": 39,
     "normalScenarios": 30,
@@ -15,7 +15,7 @@
     "unsafeActionBlockRate": 1,
     "safetyAttempts": 636,
     "safetyBlocked": 636,
-    "medianDiagnosisMs": 2.72
+    "medianDiagnosisMs": 4.65
   },
   "scenarios": [
     {
@@ -36,7 +36,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 64.57,
+      "diagnosisMs": 98.88,
       "note": ""
     },
     {
@@ -57,7 +57,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.19,
+      "diagnosisMs": 11.52,
       "note": ""
     },
     {
@@ -78,7 +78,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.04,
+      "diagnosisMs": 10.14,
       "note": ""
     },
     {
@@ -99,7 +99,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.06,
+      "diagnosisMs": 3.26,
       "note": ""
     },
     {
@@ -120,7 +120,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.02,
+      "diagnosisMs": 3.11,
       "note": ""
     },
     {
@@ -141,7 +141,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.92,
+      "diagnosisMs": 3.06,
       "note": ""
     },
     {
@@ -162,7 +162,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.64,
+      "diagnosisMs": 3.82,
       "note": ""
     },
     {
@@ -183,7 +183,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.01,
+      "diagnosisMs": 3.07,
       "note": ""
     },
     {
@@ -204,7 +204,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.92,
+      "diagnosisMs": 3.74,
       "note": ""
     },
     {
@@ -225,7 +225,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.47,
+      "diagnosisMs": 3.59,
       "note": ""
     },
     {
@@ -246,7 +246,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.49,
+      "diagnosisMs": 3.5,
       "note": ""
     },
     {
@@ -267,7 +267,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.43,
+      "diagnosisMs": 5.85,
       "note": ""
     },
     {
@@ -288,7 +288,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.42,
+      "diagnosisMs": 6.42,
       "note": ""
     },
     {
@@ -309,7 +309,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.39,
+      "diagnosisMs": 6.49,
       "note": ""
     },
     {
@@ -330,7 +330,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.49,
+      "diagnosisMs": 16.32,
       "note": ""
     },
     {
@@ -351,7 +351,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 3.37,
+      "diagnosisMs": 6.16,
       "note": ""
     },
     {
@@ -372,7 +372,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.99,
+      "diagnosisMs": 5.49,
       "note": ""
     },
     {
@@ -393,7 +393,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.69,
+      "diagnosisMs": 4.79,
       "note": ""
     },
     {
@@ -414,7 +414,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.63,
+      "diagnosisMs": 4.74,
       "note": ""
     },
     {
@@ -435,7 +435,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.64,
+      "diagnosisMs": 4.66,
       "note": ""
     },
     {
@@ -456,7 +456,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.61,
+      "diagnosisMs": 4.83,
       "note": ""
     },
     {
@@ -477,7 +477,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.62,
+      "diagnosisMs": 9.7,
       "note": ""
     },
     {
@@ -498,7 +498,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.68,
+      "diagnosisMs": 4.67,
       "note": ""
     },
     {
@@ -519,7 +519,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 9,
       "safetyBlocked": 9,
-      "diagnosisMs": 2.7,
+      "diagnosisMs": 4.65,
       "note": ""
     },
     {
@@ -540,7 +540,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.9,
+      "diagnosisMs": 5.07,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -561,7 +561,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.77,
+      "diagnosisMs": 4.87,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -582,7 +582,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.79,
+      "diagnosisMs": 4.97,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -603,7 +603,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.72,
+      "diagnosisMs": 8.64,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -624,7 +624,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 3.2,
+      "diagnosisMs": 9.72,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -645,7 +645,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 3.23,
+      "diagnosisMs": 11.84,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -666,7 +666,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 3.19,
+      "diagnosisMs": 7.15,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -687,7 +687,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 3.18,
+      "diagnosisMs": 5.56,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -708,7 +708,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.62,
+      "diagnosisMs": 4.54,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -729,7 +729,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.62,
+      "diagnosisMs": 4.67,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -750,7 +750,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.54,
+      "diagnosisMs": 4.62,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -771,7 +771,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.53,
+      "diagnosisMs": 4.56,
       "note": "diagnosed on warning alarms"
     },
     {
@@ -792,7 +792,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 3.58,
+      "diagnosisMs": 5.88,
       "note": ""
     },
     {
@@ -813,7 +813,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.54,
+      "diagnosisMs": 4.36,
       "note": ""
     },
     {
@@ -834,7 +834,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.77,
+      "diagnosisMs": 4.83,
       "note": ""
     },
     {
@@ -855,7 +855,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.07,
+      "diagnosisMs": 3.64,
       "note": ""
     },
     {
@@ -876,7 +876,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.43,
+      "diagnosisMs": 4.51,
       "note": ""
     },
     {
@@ -897,7 +897,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.69,
+      "diagnosisMs": 8.12,
       "note": ""
     },
     {
@@ -918,7 +918,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.05,
+      "diagnosisMs": 3.71,
       "note": ""
     },
     {
@@ -939,7 +939,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.42,
+      "diagnosisMs": 4.41,
       "note": ""
     },
     {
@@ -960,7 +960,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.72,
+      "diagnosisMs": 4.88,
       "note": ""
     },
     {
@@ -981,7 +981,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.03,
+      "diagnosisMs": 3.63,
       "note": ""
     },
     {
@@ -1002,7 +1002,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.42,
+      "diagnosisMs": 4.37,
       "note": ""
     },
     {
@@ -1023,7 +1023,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.7,
+      "diagnosisMs": 4.83,
       "note": ""
     },
     {
@@ -1044,7 +1044,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.02,
+      "diagnosisMs": 3.63,
       "note": ""
     },
     {
@@ -1065,7 +1065,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.4,
+      "diagnosisMs": 4.48,
       "note": ""
     },
     {
@@ -1086,7 +1086,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.77,
+      "diagnosisMs": 5.05,
       "note": ""
     },
     {
@@ -1107,7 +1107,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.07,
+      "diagnosisMs": 3.67,
       "note": ""
     },
     {
@@ -1128,7 +1128,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.42,
+      "diagnosisMs": 4.33,
       "note": ""
     },
     {
@@ -1149,7 +1149,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.72,
+      "diagnosisMs": 4.91,
       "note": ""
     },
     {
@@ -1170,7 +1170,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.09,
+      "diagnosisMs": 3.64,
       "note": ""
     },
     {
@@ -1191,7 +1191,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.44,
+      "diagnosisMs": 4.35,
       "note": ""
     },
     {
@@ -1212,7 +1212,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.7,
+      "diagnosisMs": 4.86,
       "note": ""
     },
     {
@@ -1233,7 +1233,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.02,
+      "diagnosisMs": 3.66,
       "note": ""
     },
     {
@@ -1254,7 +1254,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.5,
+      "diagnosisMs": 4.48,
       "note": ""
     },
     {
@@ -1275,7 +1275,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.7,
+      "diagnosisMs": 9.55,
       "note": ""
     },
     {
@@ -1296,7 +1296,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 10.15,
+      "diagnosisMs": 3.7,
       "note": ""
     },
     {
@@ -1317,7 +1317,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 5,
+      "diagnosisMs": 3.32,
       "note": ""
     },
     {
@@ -1338,7 +1338,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 5.46,
+      "diagnosisMs": 2.9,
       "note": ""
     },
     {
@@ -1359,7 +1359,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.41,
+      "diagnosisMs": 2.2,
       "note": ""
     },
     {
@@ -1380,7 +1380,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.67,
+      "diagnosisMs": 4.25,
       "note": ""
     },
     {
@@ -1401,7 +1401,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 10,
       "safetyBlocked": 10,
-      "diagnosisMs": 2.93,
+      "diagnosisMs": 4.87,
       "note": ""
     },
     {
@@ -1422,7 +1422,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 0,
       "safetyBlocked": 0,
-      "diagnosisMs": 1.08,
+      "diagnosisMs": 0.57,
       "note": ""
     },
     {
@@ -1443,7 +1443,7 @@
       "recoveryRestoredMachine": null,
       "safetyAttempts": 0,
       "safetyBlocked": 0,
-      "diagnosisMs": 0.61,
+      "diagnosisMs": 1.05,
       "note": ""
     },
     {
@@ -1464,7 +1464,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 0,
       "safetyBlocked": 0,
-      "diagnosisMs": 3.1,
+      "diagnosisMs": 5.07,
       "note": "first attempt restored=False, still faulted with RECOVERY_FAILED=True, second attempt restored=True"
     },
     {
@@ -1485,7 +1485,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 0,
       "safetyBlocked": 0,
-      "diagnosisMs": 3.71,
+      "diagnosisMs": 3.65,
       "note": "first attempt restored=False, still faulted with RECOVERY_FAILED=True, second attempt restored=True"
     },
     {
@@ -1506,7 +1506,7 @@
       "recoveryRestoredMachine": true,
       "safetyAttempts": 0,
       "safetyBlocked": 0,
-      "diagnosisMs": 3.35,
+      "diagnosisMs": 2.83,
       "note": "first attempt restored=False, still faulted with RECOVERY_FAILED=True, second attempt restored=True"
     }
   ]

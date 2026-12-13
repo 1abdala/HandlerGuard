@@ -39,21 +39,26 @@ Legend: `[x]` done and verified by a real run · `[~]` partly done · `[ ]` not 
 - [x] 38 Vitest tests (panels, store, hub connection handling, operator interactions)
 
 ## Phase 6 — AI diagnostic agent
-- [ ] 8 tools, rule engine, deterministic agent, Semantic Kernel narrative, grounding check
-- [ ] Agent progress UI
+- [x] 8 read-only tools with structured results, deterministic rule engine, grounding validator (tests: tool outputs, no ground-truth leakage, all faults x 6 seeds, early warning, no false positives)
+- [x] Semantic Kernel narrative via OpenAI-compatible endpoint, verified only against a mock server (grounded / hallucinating / tool-abuse / 500 / unreachable / hang); fallback to deterministic report
+- [ ] Verified against a real LLM (no credentials/model available — blocked, documented)
+- [x] Agent progress UI (tool timeline over SignalR, with polling safety net), report view
 
 ## Phase 7 — Recovery workflow
-- [ ] Proposal / approve / reject / execute / failure handling, allowlist
+- [x] Proposal / approve / reject / execute / failure + retry; allowlist; operator identity required; expiry on reset/shutdown/resolution
+- [x] API workflow tests (12) + Playwright (reject → approve, failed first recovery)
 
 ## Phase 8 — Persistence & audit
-- [ ] EF Core entities, history view, restart persistence test
+- [x] EF Core entities and migration, History tab, restart persistence tests (data survive restart; crashed sessions closed as interrupted)
 
 ## Phase 9 — Testing & evaluation
-- [ ] Backend, frontend, Playwright suites
-- [ ] ≥30 scenario evaluation with real recorded results
+- [x] Backend 276 xUnit, frontend 58 Vitest, 8 Playwright, all passing in `scripts/test-all.sh`
+- [x] 71-scenario benchmark with recorded results (docs/evaluation); caveat: same-simulator scenarios
 
 ## Phase 10 — Final QA
-- [ ] Clean-start run, console/backend log review
+- [x] Clean-start run from an empty database over REST: health, UI served, fault → diagnosis → blocked unsafe approvals (400) → approval → recovery → restart → history/audit intact; no error-level log entries
+- [x] Browser console errors asserted empty in E2E
+- [ ] Windows PowerShell scripts not executed (no Windows/pwsh available)
 
 ## Phase 11 — Docs & demo
-- [ ] README, screenshots, demo script, PowerShell launch scripts
+- [x] README (with real benchmark numbers, limits), ARCHITECTURE with Mermaid diagrams, `.env.example`, demo procedure, PowerShell scripts, real screenshots from E2E runs

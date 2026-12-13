@@ -22,7 +22,7 @@ function FaultBlock({ fault }: { fault: FaultTrace }) {
       </p>
       {fault.reports.map((r) => (
         <p key={r.id} className="trace-line" data-testid="history-report">
-          📋 Report #{r.id}: {r.detectedIssue} — {Math.round(r.confidence * 100)}% · {r.mode}
+          Report #{r.id}: {r.detectedIssue} — {Math.round(r.confidence * 100)}% · {r.mode}
         </p>
       ))}
       {fault.proposals.map((p) => (
@@ -124,7 +124,7 @@ export function HistoryPanel() {
               <h3>Other diagnostic reports</h3>
               {detail.unlinkedReports.map((r) => (
                 <p key={r.id} className="trace-line">
-                  📋 Report #{r.id}: {r.detectedIssue}
+                  Report #{r.id}: {r.detectedIssue}
                 </p>
               ))}
             </>

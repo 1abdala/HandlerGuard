@@ -110,9 +110,21 @@ public class PersistenceTests : IDisposable
         var api = new ApiTestClient(factory.CreateClient());
         await StartFast(api);
         await api.WaitForAsync(s => s.GetProperty("simTime").GetDouble() > 30, TimeSpan.FromSeconds(30), "30 s of telemetry");
-        await Task.Delay(300);
 
-        var detail = await api.GetAsync("/api/history/sessions/1");
+        // Summaries are written asynchronously after each 5 s window closes; wait for them instead of sleeping a fixed time.
+        System.Text.Json.JsonElement detail = default;
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        do
+        {
+            detail = await api.GetAsync("/api/history/sessions/1");
+            if (detail.GetProperty("telemetry").GetArrayLength() >= 5)
+            {
+                break;
+            }
+
+            await Task.Delay(200);
+        }
+        while (DateTime.UtcNow < deadline);
 
         Assert.Equal(System.Text.Json.JsonValueKind.Null, detail.GetProperty("session").GetProperty("endedAt").ValueKind);
         var summaries = detail.GetProperty("telemetry").EnumerateArray().ToList();
