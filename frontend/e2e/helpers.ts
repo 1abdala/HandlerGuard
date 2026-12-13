@@ -11,6 +11,9 @@ export function trackErrors(page: Page): string[] {
   const errors: string[] = []
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(`console: ${m.text()}`)
+    // A leaked WebGL context is only a *warning* in the browser, but it ends with the 3D scene going blank.
+    if (m.type() === 'warning' && /too many active webgl contexts/i.test(m.text()))
+      errors.push(`webgl leak: ${m.text()}`)
   })
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('response', (r) => {

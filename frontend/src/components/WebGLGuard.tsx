@@ -1,12 +1,29 @@
 import { Component, type ReactNode } from 'react'
 
-function webglAvailable(): boolean {
+/**
+ * Probes WebGL support exactly once per page and releases the probe context straight away. This used to run on every
+ * render of the guard; the app re-renders on each simulator snapshot, so it leaked a WebGL context per update until the
+ * browser started evicting the OLDEST contexts, which includes the one the 3D scene is drawing with (a blank canvas).
+ */
+let cachedSupport: boolean | undefined
+
+export function webglAvailable(): boolean {
+  if (cachedSupport !== undefined) return cachedSupport
   try {
     const canvas = document.createElement('canvas')
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'))
+    const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as
+      WebGLRenderingContext | WebGL2RenderingContext | null
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    cachedSupport = !!gl
   } catch {
-    return false
+    cachedSupport = false
   }
+  return cachedSupport
+}
+
+/** Test hook: forget the cached probe result. */
+export function resetWebglProbeForTests(): void {
+  cachedSupport = undefined
 }
 
 const Unavailable = ({ reason }: { reason: string }) => (
