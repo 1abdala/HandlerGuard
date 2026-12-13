@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import { diagnosticsApi, operatorName } from '../services/diagnosticsApi'
+import { useAgentStore } from '../store/agentStore'
+import { useMachineStore } from '../store/machineStore'
+import { AgentTimeline } from './AgentTimeline'
+import { ProposalCard } from './ProposalCard'
+import { ReportView } from './ReportView'
+
+/** The diagnostic agent: run an investigation, watch its tool activity, review the report and decide on the proposal. */
+export function DiagnosisPanel() {
+  const view = useMachineStore((s) => s.view)
+  const status = useAgentStore((s) => s.status)
+  const investigation = useAgentStore((s) => s.investigation)
+  const proposals = useAgentStore((s) => s.proposals)
+  const setInvestigation = useAgentStore((s) => s.setInvestigation)
+  const [error, setError] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [operator, setOperator] = useState(operatorName.get())
+
+  const running = investigation?.status === 'Running'
+  const stopped = !view || view.mode === 'Stopped'
+  const proposalId = investigation?.proposal?.proposalId
+  const linked = proposalId ? proposals.find((p) => String(p.id) === proposalId) : undefined
+  const pending = proposals.filter((p) => p.status === 'Pending')
+  // Show the investigation's own proposal, and any other proposal still waiting for a decision.
+  const shown = [...(linked ? [linked] : []), ...pending.filter((p) => p.id !== linked?.id)]
+  const decided = proposals.filter((p) => !shown.some((x) => x.id === p.id)).slice(0, 6)
+
+  const run = async () => {
+    setStarting(true)
+    setError(null)
+    try {
+      setInvestigation(await diagnosticsApi.run())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not start the investigation')
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  return (
+    <div className="diagnosis" data-testid="diagnosis-panel">
+      <div className="diag-bar">
+        <button
+          className="btn btn-primary"
+          disabled={starting || running || stopped}
+          onClick={() => void run()}
+          data-testid="run-diagnosis"
+          title={stopped ? 'Start the simulation first' : 'Investigate the current machine condition'}
+        >
+          {running ? 'Investigating…' : '🔍 Run diagnosis'}
+        </button>
+        <span
+          className={`chip ${status?.llmConfigured ? 'chip-ok' : ''}`}
+          data-testid="agent-mode"
+          title={status?.model ? `Model ${status.model}` : 'No LLM configured: diagnosis uses deterministic rules'}
+        >
+          {status ? (status.llmConfigured ? 'LLM-assisted' : 'Deterministic') : '…'}
+        </span>
+        <label className="op-name">
+          <span className="muted">Operator</span>
+          <input
+            type="text"
+            value={operator}
+            maxLength={40}
+            aria-label="Operator name"
+            onChange={(e) => {
+              setOperator(e.target.value)
+              operatorName.set(e.target.value.trim() || 'operator')
+            }}
+          />
+        </label>
+      </div>
+
+      {error && (
+        <p className="banner banner-error" role="alert" data-testid="diagnosis-error">
+          {error}
+        </p>
+      )}
+
+      {!investigation && !error && (
+        <p className="empty" data-testid="diagnosis-empty">
+          {stopped
+            ? 'Start the simulation, then run a diagnosis when something looks wrong.'
+            : 'No diagnosis yet. Run one to have the agent inspect telemetry, alarms and baselines.'}
+        </p>
+      )}
+
+      {investigation?.status === 'Failed' && (
+        <p className="banner banner-error" role="alert" data-testid="investigation-failed">
+          Investigation failed: {investigation.error}
+        </p>
+      )}
+
+      {investigation && investigation.steps.length > 0 && (
+        <>
+          <h3>Agent activity</h3>
+          <AgentTimeline steps={investigation.steps} running={running} />
+        </>
+      )}
+
+      {investigation?.report && <ReportView stored={investigation.report} />}
+
+      {shown.length > 0 && (
+        <>
+          <h3>Proposed recovery</h3>
+          {shown.map((p) => (
+            <ProposalCard key={p.id} proposal={p} />
+          ))}
+          <p className="muted safe-note">
+            The agent can only propose. Nothing runs until you approve it; the backend re-validates the action against
+            its allowlist.
+          </p>
+        </>
+      )}
+
+      {decided.length > 0 && (
+        <>
+          <h3>Previous decisions</h3>
+          {decided.map((p) => (
+            <ProposalCard key={p.id} proposal={p} compact />
+          ))}
+        </>
+      )}
+    </div>
+  )
+}

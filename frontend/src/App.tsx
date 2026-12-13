@@ -1,18 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ConnectionBadge } from './components/ConnectionBadge'
 import { WebGLGuard } from './components/WebGLGuard'
 import { useBackendLink } from './hooks/useBackendLink'
 import { AlarmPanel } from './panels/AlarmPanel'
+import { DiagnosisPanel } from './panels/DiagnosisPanel'
 import { EventLog } from './panels/EventLog'
+import { HistoryPanel } from './panels/HistoryPanel'
 import { OperatorBar } from './panels/OperatorBar'
 import { TelemetryPanel } from './panels/TelemetryPanel'
 import { ViewportOverlay } from './panels/ViewportOverlay'
 import { HandlerScene } from './scenes/HandlerScene'
 import type { HubFactory } from './services/hubClient'
 import { useAppStore } from './store/appStore'
+import { useAgentStore } from './store/agentStore'
 import { useMachineStore } from './store/machineStore'
 
-type Tab = 'telemetry' | 'alarms' | 'events'
+type Tab = 'telemetry' | 'alarms' | 'diagnosis' | 'history' | 'events'
 
 export default function App({
   hubFactory,
@@ -27,7 +30,15 @@ export default function App({
   const healthError = useAppStore((s) => s.healthError)
   const alarmCount = useMachineStore((s) => s.view?.activeAlarms.length ?? 0)
   const faulted = useMachineStore((s) => s.view?.state === 'Faulted')
+  const pendingProposals = useAgentStore((s) => s.proposals.filter((p) => p.status === 'Pending').length)
   const [tab, setTab] = useState<Tab>('telemetry')
+
+  // Bring the diagnosis tab forward the moment the machine faults, so the operator sees what to do next.
+  const wasFaulted = useRef(false)
+  useEffect(() => {
+    if (faulted && !wasFaulted.current) setTab('diagnosis')
+    wasFaulted.current = faulted
+  }, [faulted])
 
   return (
     <div className="app-shell">
@@ -88,6 +99,25 @@ export default function App({
             </button>
             <button
               role="tab"
+              aria-selected={tab === 'diagnosis'}
+              className={tab === 'diagnosis' ? 'tab-on' : ''}
+              onClick={() => setTab('diagnosis')}
+              data-testid="tab-diagnosis"
+            >
+              Diagnosis{' '}
+              {pendingProposals > 0 && <span className="badge badge-warn">{pendingProposals}</span>}
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab === 'history'}
+              className={tab === 'history' ? 'tab-on' : ''}
+              onClick={() => setTab('history')}
+              data-testid="tab-history"
+            >
+              History
+            </button>
+            <button
+              role="tab"
               aria-selected={tab === 'events'}
               className={tab === 'events' ? 'tab-on' : ''}
               onClick={() => setTab('events')}
@@ -98,6 +128,8 @@ export default function App({
           <div className="tab-body">
             {tab === 'telemetry' && <TelemetryPanel />}
             {tab === 'alarms' && <AlarmPanel />}
+            {tab === 'diagnosis' && <DiagnosisPanel />}
+            {tab === 'history' && <HistoryPanel />}
             {tab === 'events' && <EventLog />}
           </div>
         </aside>

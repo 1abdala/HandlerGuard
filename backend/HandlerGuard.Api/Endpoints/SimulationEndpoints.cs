@@ -2,6 +2,7 @@ using HandlerGuard.Core.Application;
 using HandlerGuard.Core.Common;
 using HandlerGuard.Core.Faults;
 using HandlerGuard.Core.Simulation;
+using HandlerGuard.Infrastructure.Services;
 using Microsoft.Extensions.Options;
 
 namespace HandlerGuard.Api.Endpoints;
@@ -15,12 +16,12 @@ public static class SimulationEndpoints
     public static IEndpointRouteBuilder MapSimulationEndpoints(this IEndpointRouteBuilder app)
     {
         var sim = app.MapGroup("/api/simulation");
-        sim.MapPost("/start", (IMachineController m) => Do(m, m.Start));
-        sim.MapPost("/pause", (IMachineController m) => Do(m, m.Pause));
-        sim.MapPost("/resume", (IMachineController m) => Do(m, m.Resume));
-        sim.MapPost("/reset", (IMachineController m) => Do(m, m.Reset));
-        sim.MapPost("/idle", (IMachineController m) => Do(m, m.RequestIdle));
-        sim.MapPost("/speed", (SpeedRequest body, IMachineController m) => Do(m, () => m.SetSpeed(body.Multiplier)));
+        sim.MapPost("/start", (IMachineController m, HttpContext h, IAuditLog a) => Do(m, h, a, "SimulationStart", m.Start));
+        sim.MapPost("/pause", (IMachineController m, HttpContext h, IAuditLog a) => Do(m, h, a, "SimulationPause", m.Pause));
+        sim.MapPost("/resume", (IMachineController m, HttpContext h, IAuditLog a) => Do(m, h, a, "SimulationResume", m.Resume));
+        sim.MapPost("/reset", (IMachineController m, HttpContext h, IAuditLog a) => Do(m, h, a, "SimulationReset", m.Reset));
+        sim.MapPost("/idle", (IMachineController m, HttpContext h, IAuditLog a) => Do(m, h, a, "FinishAndIdle", m.RequestIdle));
+        sim.MapPost("/speed", (SpeedRequest body, IMachineController m, HttpContext h, IAuditLog a) => Do(m, h, a, "SetSpeed", () => m.SetSpeed(body.Multiplier), $"{body.Multiplier}x"));
 
         var faults = app.MapGroup("/api/faults");
         faults.MapGet("/catalog", () => FaultCatalog.Faults.Select(f => new
@@ -32,16 +33,16 @@ public static class SimulationEndpoints
             expectedSymptoms = f.ExpectedSymptoms,
             recoveryAction = f.RecoveryAction.ToString(),
         }));
-        faults.MapPost("/inject", (InjectFaultRequest body, IMachineController m) =>
+        faults.MapPost("/inject", (InjectFaultRequest body, IMachineController m, HttpContext h, IAuditLog a) =>
         {
             if (!FaultCatalog.TryParseFault(body.Type, out var type))
             {
                 throw new ValidationException($"Unknown fault type '{body.Type}'. Allowed: {string.Join(", ", Enum.GetNames<FaultType>())}.", "unknown_fault");
             }
 
-            return Do(m, () => m.InjectFault(type, body.RecoveryFailsOnce));
+            return Do(m, h, a, "InjectFault", () => m.InjectFault(type, body.RecoveryFailsOnce), $"{type}, recoveryFailsOnce={body.RecoveryFailsOnce}");
         });
-        faults.MapPost("/clear", (IMachineController m) => Do(m, m.ClearInjectedFault));
+        faults.MapPost("/clear", (IMachineController m, HttpContext h, IAuditLog a) => Do(m, h, a, "WithdrawFault", m.ClearInjectedFault));
 
         var data = app.MapGroup("/api");
         data.MapGet("/machine/snapshot", (IMachineController m) => m.GetSnapshot());
@@ -92,9 +93,11 @@ public static class SimulationEndpoints
         return app;
     }
 
-    private static IResult Do(IMachineController machine, Action command)
+    /// <summary>Runs an operator command, records it in the audit trail once it succeeded, and returns the new snapshot.</summary>
+    private static async Task<IResult> Do(IMachineController machine, HttpContext http, IAuditLog audit, string action, Action command, string? details = null)
     {
         command();
+        await audit.WriteAsync(OperatorContext.Name(http), action, "Machine", null, null, details, http.RequestAborted);
         return Results.Ok(machine.GetSnapshot());
     }
 }

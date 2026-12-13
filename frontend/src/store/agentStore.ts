@@ -1,0 +1,64 @@
+import { create } from 'zustand'
+import type {
+  AgentStep,
+  DiagnosticsStatus,
+  Investigation,
+  RecoveryProposal,
+} from '../types/diagnostics'
+
+interface AgentStore {
+  status: DiagnosticsStatus | null
+  investigation: Investigation | null
+  proposals: RecoveryProposal[]
+  /** Bumped whenever persisted history may have changed, so the History tab refetches. */
+  historyVersion: number
+  error: string | null
+
+  setStatus: (s: DiagnosticsStatus) => void
+  setInvestigation: (i: Investigation | null) => void
+  pushStep: (investigationId: string, step: AgentStep) => void
+  setProposals: (p: RecoveryProposal[]) => void
+  upsertProposal: (p: RecoveryProposal) => void
+  touchHistory: () => void
+  setError: (message: string | null) => void
+}
+
+export const useAgentStore = create<AgentStore>((set) => ({
+  status: null,
+  investigation: null,
+  proposals: [],
+  historyVersion: 0,
+  error: null,
+
+  setStatus: (status) => set({ status }),
+  setInvestigation: (investigation) => set({ investigation }),
+  pushStep: (investigationId, step) =>
+    set((s) => {
+      const current = s.investigation
+      // Progress for a run we have not seen yet starts a placeholder so tool activity is visible immediately.
+      const base: Investigation =
+        current && current.id === investigationId
+          ? current
+          : {
+              id: investigationId,
+              status: 'Running',
+              startedAt: step.at,
+              requestedBy: '',
+              steps: [],
+              report: null,
+              proposal: null,
+              error: null,
+            }
+      if (base.steps.some((x) => x.index === step.index)) return s
+      return { investigation: { ...base, steps: [...base.steps, step].sort((a, b) => a.index - b.index) } }
+    }),
+  setProposals: (proposals) => set({ proposals }),
+  upsertProposal: (p) =>
+    set((s) => {
+      const exists = s.proposals.some((x) => x.id === p.id)
+      const proposals = exists ? s.proposals.map((x) => (x.id === p.id ? p : x)) : [p, ...s.proposals]
+      return { proposals, historyVersion: s.historyVersion + 1 }
+    }),
+  touchHistory: () => set((s) => ({ historyVersion: s.historyVersion + 1 })),
+  setError: (error) => set({ error }),
+}))

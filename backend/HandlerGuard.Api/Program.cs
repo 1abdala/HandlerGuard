@@ -3,6 +3,7 @@ using HandlerGuard.Api.Hubs;
 using HandlerGuard.Api.Infrastructure;
 using HandlerGuard.Api.Services;
 using HandlerGuard.Core.Application;
+using HandlerGuard.Core.Diagnostics;
 using HandlerGuard.Core.Simulation;
 using HandlerGuard.Infrastructure;
 using HandlerGuard.Infrastructure.Persistence;
@@ -18,9 +19,11 @@ builder.Configuration.AddEnvironmentVariables(prefix: "HANDLERGUARD_");
 
 builder.Services.AddHandlerGuardInfrastructure(builder.Configuration);
 builder.Services.Configure<SimulationOptions>(builder.Configuration.GetSection("Simulation"));
-builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<SimulationHost>();
 builder.Services.AddSingleton<IMachineController>(sp => sp.GetRequiredService<SimulationHost>());
+builder.Services.AddSingleton<IEngineAccessor>(sp => sp.GetRequiredService<SimulationHost>());
+builder.Services.AddSingleton<IDiagnosticDataSource>(sp => new EngineDiagnosticDataSource(sp.GetRequiredService<IEngineAccessor>(), sp.GetRequiredService<IPriorFaultStore>()));
+builder.Services.AddSingleton<IRealtimeNotifier, SignalRNotifier>();
 builder.Services.AddHostedService<SimulationBackgroundService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
@@ -52,6 +55,9 @@ if (serveFrontend)
 
 app.MapHealthEndpoints();
 app.MapSimulationEndpoints();
+app.MapDiagnosticsEndpoints();
+app.MapRecoveryEndpoints();
+app.MapHistoryEndpoints();
 app.MapHub<MachineHub>(MachineHub.Path);
 
 if (serveFrontend)

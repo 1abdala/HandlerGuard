@@ -52,7 +52,7 @@ public sealed partial class SimulationEngine
 
         var def = FaultCatalog.Get(_injected.Type);
         _injected = null;
-        Emit(EventType.FaultCleared, $"Fault scenario withdrawn: {def.DisplayName}.", def.AffectedComponent);
+        Emit(EventType.FaultCleared, $"Fault scenario withdrawn: {def.DisplayName}.", def.AffectedComponent, "withdrawn");
     }
 
     private int _recoveryAttempts;
@@ -111,7 +111,7 @@ public sealed partial class SimulationEngine
         _sm.TransitionTo(MachineState.Recovering);
         _recovery = new RecoveryRun(definition, _recoveryAttempts, _armX, _armZ, authorization.ProposalId);
         Emit(EventType.StateChanged, $"{MachineState.Faulted} → {MachineState.Recovering}");
-        Emit(EventType.RecoveryStarted, $"Recovery started: {definition.DisplayName} (attempt {_recoveryAttempts}, proposal {authorization.ProposalId}).");
+        Emit(EventType.RecoveryStarted, $"Recovery started: {definition.DisplayName} (attempt {_recoveryAttempts}, proposal {authorization.ProposalId}).", null, authorization.ProposalId);
     }
 
     private void AdvanceRecovery(double dt)
@@ -161,7 +161,7 @@ public sealed partial class SimulationEngine
             _recovery = null;
             RaiseAlarm(FaultCatalog.AlarmRecoveryFailed, AlarmSeverity.Fault, component, $"{run.Definition.DisplayName} failed verification; the fault condition is still present.");
             Emit(EventType.StateChanged, $"{MachineState.Recovering} → {MachineState.Faulted}");
-            Emit(EventType.RecoveryFailed, $"Recovery failed: {run.Definition.DisplayName} did not clear the fault (attempt {run.Attempt}).", component);
+            Emit(EventType.RecoveryFailed, $"Recovery failed: {run.Definition.DisplayName} did not clear the fault (attempt {run.Attempt}).", component, run.ProposalId);
             return;
         }
 
@@ -191,8 +191,8 @@ public sealed partial class SimulationEngine
         _sm.TransitionTo(MachineState.Idle);
         _stepIndex = 0;
         Emit(EventType.StateChanged, $"{MachineState.Recovering} → {MachineState.Idle}");
-        Emit(EventType.FaultCleared, $"Fault cleared: {faultName}.");
-        Emit(EventType.RecoveryCompleted, $"Recovery completed: {run.Definition.DisplayName}. Machine returned to Idle.");
+        Emit(EventType.FaultCleared, $"Fault cleared: {faultName}.", null, "recovered");
+        Emit(EventType.RecoveryCompleted, $"Recovery completed: {run.Definition.DisplayName}. Machine returned to Idle.", null, run.ProposalId);
     }
 
     private sealed class RecoveryRun

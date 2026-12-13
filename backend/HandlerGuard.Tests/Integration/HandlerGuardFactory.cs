@@ -22,6 +22,9 @@ public sealed class HandlerGuardFactory : WebApplicationFactory<Program>
 
     public Dictionary<string, string?> ExtraSettings { get; } = new();
 
+    /// <summary>Keep the SQLite file on dispose (used by restart/persistence tests).</summary>
+    public bool KeepDatabase { get; set; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -45,7 +48,7 @@ public sealed class HandlerGuardFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing)
+        if (disposing && !KeepDatabase)
         {
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })

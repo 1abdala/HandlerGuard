@@ -8,10 +8,12 @@ namespace HandlerGuard.Api.Infrastructure;
 public sealed class ApiExceptionHandler : IExceptionHandler
 {
     private readonly ILogger<ApiExceptionHandler> _logger;
+    private readonly IHostEnvironment _environment;
 
-    public ApiExceptionHandler(ILogger<ApiExceptionHandler> logger)
+    public ApiExceptionHandler(ILogger<ApiExceptionHandler> logger, IHostEnvironment environment)
     {
         _logger = logger;
+        _environment = environment;
     }
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -39,7 +41,10 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         {
             Status = status,
             Title = title,
-            Detail = status >= 500 ? "An internal error occurred. See server logs." : exception.Message,
+            // Internal details are only exposed outside production (development and automated tests).
+            Detail = status >= 500
+                ? (_environment.IsProduction() ? "An internal error occurred. See server logs." : exception.ToString())
+                : exception.Message,
         };
         problem.Extensions["code"] = code;
 

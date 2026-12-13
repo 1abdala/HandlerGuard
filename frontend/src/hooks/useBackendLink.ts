@@ -5,7 +5,10 @@ import { machineApi } from '../services/machineApi'
 import { MachineHubClient, type HubFactory } from '../services/hubClient'
 import { useAppStore } from '../store/appStore'
 import { setLatestSnapshot } from '../store/liveState'
+import { useAgentStore } from '../store/agentStore'
 import { useMachineStore } from '../store/machineStore'
+import { diagnosticsApi } from '../services/diagnosticsApi'
+import type { AgentStep, Investigation, RecoveryProposal } from '../types/diagnostics'
 import type { MachineEvent, MachineSnapshot } from '../types/machine'
 
 const VIEW_THROTTLE_MS = 250
@@ -18,6 +21,7 @@ export function useBackendLink(factory?: HubFactory): void {
   useEffect(() => {
     const app = useAppStore.getState()
     const machine = useMachineStore.getState()
+    const agent = useAgentStore.getState()
     let lastFlush = 0
     let pending: MachineSnapshot | null = null
     let flushTimer: ReturnType<typeof setTimeout> | undefined
@@ -58,6 +62,9 @@ export function useBackendLink(factory?: HubFactory): void {
         machineApi.telemetry().then((t) => !cancelled && machine.setTelemetry(t)),
         machineApi.alarms().then((a) => !cancelled && machine.setAlarmHistory(a)),
         machineApi.events().then((e) => !cancelled && machine.setEvents(e)),
+        diagnosticsApi.status().then((st) => !cancelled && agent.setStatus(st)),
+        diagnosticsApi.proposals().then((p) => !cancelled && agent.setProposals(p)),
+        diagnosticsApi.latest().then((i) => !cancelled && i && agent.setInvestigation(i)),
       ])
     }
 
@@ -72,6 +79,14 @@ export function useBackendLink(factory?: HubFactory): void {
     client.on<MachineSnapshot>(HubEvents.Snapshot, onSnapshot)
     client.on<MachineEvent>(HubEvents.MachineEvent, (e) => machine.pushEvent(e))
     client.on<unknown>(HubEvents.AlarmsChanged, refreshAlarms)
+    client.on<{ investigationId: string; step: AgentStep }>(HubEvents.AgentProgress, (p) =>
+      agent.pushStep(p.investigationId, p.step),
+    )
+    client.on<Investigation>(HubEvents.ReportReady, (i) => {
+      agent.setInvestigation(i)
+      agent.touchHistory()
+    })
+    client.on<RecoveryProposal>(HubEvents.RecoveryUpdated, (p) => agent.upsertProposal(p))
     void client.start()
 
     const loadHealth = () =>

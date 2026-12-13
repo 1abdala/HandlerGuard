@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using HandlerGuard.Api.Hubs;
+using HandlerGuard.Core.Application;
 using HandlerGuard.Core.Simulation;
 using Microsoft.AspNetCore.SignalR;
 
@@ -17,6 +18,7 @@ public sealed class SimulationBackgroundService : BackgroundService
     private readonly SimulationHost _host;
     private readonly IHubContext<MachineHub> _hub;
     private readonly IEnumerable<IMachineEventHandler> _handlers;
+    private readonly IEnumerable<IMachineSnapshotObserver> _observers;
     private readonly ILogger<SimulationBackgroundService> _logger;
     private long _lastSentVersion = -1;
 
@@ -24,11 +26,13 @@ public sealed class SimulationBackgroundService : BackgroundService
         SimulationHost host,
         IHubContext<MachineHub> hub,
         IEnumerable<IMachineEventHandler> handlers,
+        IEnumerable<IMachineSnapshotObserver> observers,
         ILogger<SimulationBackgroundService> logger)
     {
         _host = host;
         _hub = hub;
         _handlers = handlers;
+        _observers = observers;
         _logger = logger;
     }
 
@@ -75,6 +79,17 @@ public sealed class SimulationBackgroundService : BackgroundService
         var snapshot = _host.GetSnapshot();
         _lastSentVersion = version;
         await _hub.Clients.All.SendAsync(HubEvents.Snapshot, snapshot, ct).ConfigureAwait(false);
+        foreach (var observer in _observers)
+        {
+            try
+            {
+                await observer.ObserveAsync(snapshot, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Snapshot observer {Observer} failed", observer.GetType().Name);
+            }
+        }
 
         var alarmsChanged = false;
         foreach (var e in events)
@@ -99,10 +114,4 @@ public sealed class SimulationBackgroundService : BackgroundService
             await _hub.Clients.All.SendAsync(HubEvents.AlarmsChanged, new { version }, ct).ConfigureAwait(false);
         }
     }
-}
-
-/// <summary>Subscriber for simulation events (persistence, recovery tracking, ...). Invoked outside the engine lock.</summary>
-public interface IMachineEventHandler
-{
-    Task HandleAsync(MachineEvent machineEvent, MachineSnapshot snapshot, CancellationToken ct);
 }

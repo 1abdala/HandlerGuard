@@ -99,6 +99,10 @@ public sealed class SimulationOptions
 
     public double CycleTimeWarnSec { get; set; } = 12.5;
 
+    public double PickSuccessWarnPct { get; set; } = 90;
+
+    public double PickSuccessFaultPct { get; set; } = 70;
+
     /// <summary>A threshold must be exceeded for this long before an alarm is raised (rejects noise).</summary>
     public double DebounceSeconds { get; set; } = 0.4;
 

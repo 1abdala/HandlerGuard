@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using HandlerGuard.Core.Application;
+using HandlerGuard.Core.Diagnostics;
 using HandlerGuard.Core.Faults;
 using HandlerGuard.Core.Recovery;
 using HandlerGuard.Core.Simulation;
@@ -11,7 +12,7 @@ namespace HandlerGuard.Api.Services;
 /// Thread-safe owner of the single <see cref="SimulationEngine"/>. All access goes through one lock because the
 /// engine is not thread-safe; engine events are queued and dispatched later, outside the lock.
 /// </summary>
-public sealed class SimulationHost : IMachineController
+public sealed class SimulationHost : IMachineController, IEngineAccessor
 {
     private readonly object _gate = new();
     private readonly SimulationEngine _engine;
