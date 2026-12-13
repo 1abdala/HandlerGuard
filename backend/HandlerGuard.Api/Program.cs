@@ -99,7 +99,9 @@ catch (IOException ex) when (ex.Message.Contains("address already in use", Strin
 {
     // A second copy (or any other program) already owns the port. Say so plainly instead of dying with an unhandled
     // exception, a stack trace and a core dump (SIGABRT), which is what an unhandled bind failure produces.
-    app.Logger.LogCritical("Cannot start: the port is already in use. Stop the other HandlerGuard instance or set HANDLERGUARD_Urls to a free port.");
+    // Written to stderr directly: the failed start has already torn the host down, and on Windows that disposes the
+    // event-log logging provider, so logging through the host would throw again.
+    Console.Error.WriteLine("Cannot start: the port is already in use. Stop the other HandlerGuard instance or set HANDLERGUARD_Urls to a free port.");
     Environment.ExitCode = 98;
 }
 
