@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAgentStore } from '../store/agentStore'
+import { useAppStore } from '../store/appStore'
 import { useMachineStore } from '../store/machineStore'
 import { CONFIG, makeInvestigation, makeProposal, makeSnapshot, makeStep } from '../test/fixtures'
 import { DiagnosisPanel } from './DiagnosisPanel'
@@ -17,6 +18,7 @@ const stubFetch = (handler: (url: string, init?: RequestInit) => Response) => {
 }
 
 beforeEach(() => {
+  useAppStore.setState({ connection: 'connected' })
   useMachineStore.setState({ view: makeSnapshot({ state: 'Faulted' }), config: CONFIG })
   useAgentStore.setState({
     status: { mode: 'Deterministic', llmConfigured: false, model: null, tools: [] },
@@ -141,6 +143,16 @@ describe('DiagnosisPanel', () => {
 })
 
 describe('Recovery approval', () => {
+  it('cannot approve, reject or run a diagnosis while the connection to the backend is down', () => {
+    useAppStore.setState({ connection: 'disconnected' })
+    useAgentStore.setState({ investigation: makeInvestigation(), proposals: [makeProposal()] })
+    render(<DiagnosisPanel />)
+
+    expect(screen.getByTestId('approve-btn')).toBeDisabled()
+    expect(screen.getByTestId('reject-btn')).toBeDisabled()
+    expect(screen.getByTestId('run-diagnosis')).toBeDisabled()
+  })
+
   it('cannot approve or reject until the operator has entered a name', async () => {
     useAgentStore.setState({ investigation: makeInvestigation(), proposals: [makeProposal()], operator: '' })
     const fetchMock = stubFetch(() => json(makeProposal({ status: 'Executing' })))

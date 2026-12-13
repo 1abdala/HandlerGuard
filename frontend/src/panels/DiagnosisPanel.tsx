@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { diagnosticsApi } from '../services/diagnosticsApi'
 import { useAgentStore } from '../store/agentStore'
+import { useAppStore } from '../store/appStore'
 import { useMachineStore } from '../store/machineStore'
 import { AgentTimeline } from './AgentTimeline'
 import { ProposalCard } from './ProposalCard'
@@ -15,6 +16,7 @@ export function DiagnosisPanel() {
   const setInvestigation = useAgentStore((s) => s.setInvestigation)
   const [error, setError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
+  const live = useAppStore((s) => s.connection === 'connected')
   const operator = useAgentStore((s) => s.operator)
   const setOperator = useAgentStore((s) => s.setOperator)
 
@@ -57,7 +59,7 @@ export function DiagnosisPanel() {
       <div className="diag-bar">
         <button
           className="btn btn-primary"
-          disabled={starting || running || stopped}
+          disabled={starting || running || stopped || !live}
           onClick={() => void run()}
           data-testid="run-diagnosis"
           title={stopped ? 'Start the simulation first' : 'Investigate the current machine condition'}

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONFIG, makeAlarm, makeSample, makeSnapshot, withComponentStatus } from '../test/fixtures'
+import { useAppStore } from '../store/appStore'
 import { useMachineStore } from '../store/machineStore'
 import { AlarmPanel } from './AlarmPanel'
 import { ComponentInspector } from './ComponentInspector'
@@ -28,7 +29,8 @@ const CATALOG = [
   },
 ]
 
-const reset = () =>
+const reset = () => {
+  useAppStore.setState({ connection: 'connected' })
   useMachineStore.setState({
     view: null,
     config: CONFIG,
@@ -40,6 +42,7 @@ const reset = () =>
     commandError: null,
     focus: { target: 'Overview', token: 0 },
   })
+}
 
 beforeEach(reset)
 afterEach(() => vi.unstubAllGlobals())

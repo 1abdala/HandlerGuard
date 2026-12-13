@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { diagnosticsApi } from '../services/diagnosticsApi'
 import { useAgentStore } from '../store/agentStore'
+import { useAppStore } from '../store/appStore'
 import type { RecoveryProposal } from '../types/diagnostics'
 
 const STATUS_CLASS: Record<string, string> = {
@@ -39,6 +40,7 @@ export function ProposalCard({
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const pending = proposal.status === 'Pending'
+  const live = useAppStore((s) => s.connection === 'connected')
 
   const decide = async (fn: () => Promise<RecoveryProposal>) => {
     setBusy(true)
@@ -112,7 +114,7 @@ export function ProposalCard({
           )}
           <button
             className="btn btn-ok"
-            disabled={busy || !operator}
+            disabled={busy || !operator || !live}
             data-testid="approve-btn"
             onClick={() => void decide(() => diagnosticsApi.approve(proposal.id, proposal.action, operator))}
           >
@@ -120,7 +122,7 @@ export function ProposalCard({
           </button>
           <button
             className="btn btn-danger"
-            disabled={busy || !operator}
+            disabled={busy || !operator || !live}
             data-testid="reject-btn"
             onClick={() => void decide(() => diagnosticsApi.reject(proposal.id, note, operator))}
           >

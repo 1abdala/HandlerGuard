@@ -155,7 +155,9 @@ describe('App backend link', () => {
       }),
     )
     render(<App hubFactory={() => new FakeHub()} hideScene />)
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Cannot reach the HandlerGuard backend/)
+    expect(await screen.findByTestId('health-error')).toHaveTextContent(
+      /Cannot reach the HandlerGuard backend/,
+    )
   })
 
   it('renders machine state pushed over SignalR and bootstraps data when connected', async () => {
@@ -201,12 +203,55 @@ describe('App backend link', () => {
     stubApi()
     const hub = new FakeHub()
     render(<App hubFactory={() => hub} hideScene />)
-    await waitFor(() => expect(screen.getByRole('status')).toHaveAccessibleName(/Live/))
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: /Connection/ })).toHaveAccessibleName(/Live/),
+    )
     act(() => hub.reconnecting())
-    expect(screen.getByRole('status')).toHaveAccessibleName(/Reconnecting/)
+    expect(screen.getByRole('status', { name: /Connection/ })).toHaveAccessibleName(/Reconnecting/)
     act(() => hub.reconnected())
-    expect(screen.getByRole('status')).toHaveAccessibleName(/Live/)
+    expect(screen.getByRole('status', { name: /Connection/ })).toHaveAccessibleName(/Live/)
     act(() => hub.closed())
-    expect(screen.getByRole('status')).toHaveAccessibleName(/Offline/)
+    expect(screen.getByRole('status', { name: /Connection/ })).toHaveAccessibleName(/Offline/)
+  })
+
+  it('warns that the display is stale and disables every command while the connection is down', async () => {
+    stubApi()
+    const hub = new FakeHub()
+    render(<App hubFactory={() => hub} hideScene />)
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: /Connection/ })).toHaveAccessibleName(/Live/),
+    )
+    expect(screen.queryByTestId('offline-banner')).not.toBeInTheDocument()
+    act(() => {
+      ;(hub.handlers.get('snapshot') as unknown as (s: unknown) => void)(makeSnapshot({ state: 'Moving' }))
+    })
+    await screen.findByRole('button', { name: /Reset/ })
+
+    act(() => hub.closed())
+
+    expect(await screen.findByTestId('offline-banner')).toHaveTextContent(/last known state/)
+    expect(screen.getByTestId('offline-banner')).toHaveTextContent(/Controls are disabled/)
+    expect(screen.getByRole('button', { name: /Reset/ })).toBeDisabled()
+    act(() => hub.reconnected())
+    await waitFor(() => expect(screen.queryByTestId('offline-banner')).not.toBeInTheDocument())
+  })
+
+  it('supports keyboard navigation between tabs (arrow keys, Home, End) with roving tabindex', async () => {
+    stubApi()
+    render(<App hubFactory={() => new FakeHub()} hideScene />)
+    const tabs = () => screen.getAllByRole('tab')
+    tabs()[0].focus()
+
+    await userEvent.keyboard('{ArrowRight}')
+    expect(tabs()[1]).toHaveAttribute('aria-selected', 'true')
+    expect(tabs()[1]).toHaveFocus()
+    expect(tabs()[0]).toHaveAttribute('tabindex', '-1')
+    await userEvent.keyboard('{End}')
+    expect(tabs()[tabs().length - 1]).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{ArrowRight}')
+    expect(tabs()[0]).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(tabs()[tabs().length - 1]).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs()[tabs().length - 1].id)
   })
 })

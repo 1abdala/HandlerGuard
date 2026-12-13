@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAppStore } from '../store/appStore'
 import { runCommand } from '../services/commands'
 import { machineApi } from '../services/machineApi'
 import { useMachineStore } from '../store/machineStore'
@@ -14,7 +15,10 @@ export function OperatorBar() {
   const setError = useMachineStore((s) => s.setCommandError)
   const [faultType, setFaultType] = useState<FaultType>('VacuumLeak')
   const [failsOnce, setFailsOnce] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy0, setBusy] = useState(false)
+  const live = useAppStore((s) => s.connection === 'connected')
+  // While the link is down every command would fail or act on stale information, so none is offered.
+  const busy = busy0 || !live
 
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true)

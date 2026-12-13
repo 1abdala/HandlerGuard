@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ConnectionBadge } from './components/ConnectionBadge'
 import { WebGLGuard } from './components/WebGLGuard'
 import { useBackendLink } from './hooks/useBackendLink'
@@ -19,6 +19,14 @@ const HandlerScene = lazy(() => import('./scenes/HandlerScene').then((m) => ({ d
 
 type Tab = 'telemetry' | 'alarms' | 'diagnosis' | 'history' | 'events'
 
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: 'telemetry', label: 'Telemetry' },
+  { id: 'alarms', label: 'Alarms' },
+  { id: 'diagnosis', label: 'Diagnosis' },
+  { id: 'history', label: 'History' },
+  { id: 'events', label: 'Events' },
+]
+
 export default function App({
   hubFactory,
   hideScene = false,
@@ -33,7 +41,28 @@ export default function App({
   const alarmCount = useMachineStore((s) => s.view?.activeAlarms.length ?? 0)
   const faulted = useMachineStore((s) => s.view?.state === 'Faulted')
   const pendingProposals = useAgentStore((s) => s.proposals.filter((p) => p.status === 'Pending').length)
+  const lastSimTime = useMachineStore((s) => s.view?.simTime)
+  const machineState = useMachineStore((s) => s.view?.state)
   const [tab, setTab] = useState<Tab>('telemetry')
+
+  // Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern).
+  const onTabKeys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = TABS.findIndex((t) => t.id === tab)
+    const next =
+      e.key === 'ArrowRight'
+        ? (i + 1) % TABS.length
+        : e.key === 'ArrowLeft'
+          ? (i + TABS.length - 1) % TABS.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? TABS.length - 1
+              : -1
+    if (next < 0) return
+    e.preventDefault()
+    setTab(TABS[next].id)
+    document.getElementById(`tab-${TABS[next].id}`)?.focus()
+  }
 
   // Bring the diagnosis tab forward the moment the machine faults, so the operator sees what to do next.
   const wasFaulted = useRef(false)
@@ -54,18 +83,29 @@ export default function App({
           {health && (
             <span
               className={`chip ${health.llmConfigured ? 'chip-ok' : ''}`}
-              title={`Backend ${health.version} · diagnostic reasoning mode`}
+              title={`Backend ${health.version} · ${health.llmConfigured ? 'an LLM endpoint is configured; each report states whether the model was actually used' : 'no LLM configured: diagnosis uses deterministic rules only'}`}
               data-testid="llm-chip"
             >
-              {health.llmConfigured ? 'LLM-assisted diagnostics' : 'Deterministic diagnostics'}
+              {health.llmConfigured ? 'LLM configured' : 'Deterministic diagnostics'}
             </span>
           )}
           {health && !health.database && <span className="chip chip-fault">Database unavailable</span>}
           <ConnectionBadge state={connection} />
         </div>
       </header>
+      {connection !== 'connected' && (
+        <p className="banner banner-warn" role="alert" data-testid="offline-banner">
+          {connection === 'connecting'
+            ? 'Connecting to the backend…'
+            : `Connection to the backend lost (${connection}). The display shows the last known state${lastSimTime === undefined ? '' : ` (simulated time ${lastSimTime.toFixed(1)} s)`}, which may be out of date. Controls are disabled until it is back.`}
+        </p>
+      )}
+      {/* Screen-reader announcement of the machine state; the visual pill is not a live region. */}
+      <div className="sr-only" aria-live="polite" role="status" data-testid="state-announcer">
+        {machineState ? `Machine state: ${machineState}` : ''}
+      </div>
       {healthError && (
-        <p className="banner banner-error" role="alert">
+        <p className="banner banner-error" role="alert" data-testid="health-error">
           {healthError}
         </p>
       )}
@@ -87,54 +127,32 @@ export default function App({
           <ViewportOverlay />
         </section>
         <aside className="side" aria-label="Monitoring panels">
-          <div className="tabs" role="tablist">
-            <button
-              role="tab"
-              aria-selected={tab === 'telemetry'}
-              className={tab === 'telemetry' ? 'tab-on' : ''}
-              onClick={() => setTab('telemetry')}
-            >
-              Telemetry
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === 'alarms'}
-              className={tab === 'alarms' ? 'tab-on' : ''}
-              onClick={() => setTab('alarms')}
-            >
-              Alarms{' '}
-              {alarmCount > 0 && (
-                <span className={`badge ${faulted ? 'badge-fault' : 'badge-warn'}`}>{alarmCount}</span>
-              )}
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === 'diagnosis'}
-              className={tab === 'diagnosis' ? 'tab-on' : ''}
-              onClick={() => setTab('diagnosis')}
-              data-testid="tab-diagnosis"
-            >
-              Diagnosis {pendingProposals > 0 && <span className="badge badge-warn">{pendingProposals}</span>}
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === 'history'}
-              className={tab === 'history' ? 'tab-on' : ''}
-              onClick={() => setTab('history')}
-              data-testid="tab-history"
-            >
-              History
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === 'events'}
-              className={tab === 'events' ? 'tab-on' : ''}
-              onClick={() => setTab('events')}
-            >
-              Events
-            </button>
+          <div className="tabs" role="tablist" aria-label="Monitoring views" onKeyDown={onTabKeys}>
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls="tab-panel"
+                tabIndex={tab === t.id ? 0 : -1}
+                className={tab === t.id ? 'tab-on' : ''}
+                onClick={() => setTab(t.id)}
+                data-testid={t.id === 'diagnosis' || t.id === 'history' ? `tab-${t.id}` : undefined}
+              >
+                {t.label}
+                {t.id === 'alarms' && alarmCount > 0 && (
+                  <span className={`badge ${faulted ? 'badge-fault' : 'badge-warn'}`}>{alarmCount}</span>
+                )}
+                {t.id === 'diagnosis' && pendingProposals > 0 && (
+                  <span className="badge badge-warn" aria-label={`${pendingProposals} awaiting approval`}>
+                    {pendingProposals}
+                  </span>
+                )}
+              </button>
+            ))}
           </div>
-          <div className="tab-body">
+          <div className="tab-body" id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'telemetry' && <TelemetryPanel />}
             {tab === 'alarms' && <AlarmPanel />}
             {tab === 'diagnosis' && <DiagnosisPanel />}

@@ -42,6 +42,8 @@ export function useBackendLink(factory?: HubFactory): void {
       // A new machine session (reset / restart) invalidates the previous diagnosis and its proposals.
       if (lastSession !== null && snapshot.sessionNumber !== lastSession) {
         agent.setInvestigation(null)
+        machine.setAlarmHistory([])
+        machine.setEvents([])
         void diagnosticsApi
           .proposals()
           .then((p) => !cancelled && agent.setProposals(p))
