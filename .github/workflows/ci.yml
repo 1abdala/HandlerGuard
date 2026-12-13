@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'review/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux (backend, frontend, e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend build and tests
+        run: |
+          dotnet build backend/HandlerGuard.sln --nologo -v q
+          dotnet test backend/HandlerGuard.sln --no-build --nologo
+      - name: Frontend checks
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Playwright end-to-end
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-linux
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+
+  windows:
+    name: Windows (scripts, backend, frontend, e2e, smoke)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # The shipped scripts must at least parse in BOTH PowerShell editions: Windows PowerShell 5.1 (powershell.exe,
+      # what a stock Windows PC uses) and PowerShell 7 (pwsh).
+      - name: Parse scripts (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host $PSVersionTable.PSVersion
+          Get-ChildItem scripts\*.ps1 | ForEach-Object {
+            $errors = $null; $tokens = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Error "$($_.Extent.File):$($_.Extent.StartLineNumber) $($_.Message)" }; exit 1 }
+            Write-Host "parsed $($_.Name)"
+          }
+      - name: Parse scripts (PowerShell 7)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem scripts/*.ps1 | ForEach-Object {
+            $errors = $null; $tokens = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Error "$($_.Extent.File):$($_.Extent.StartLineNumber) $($_.Message)" }; exit 1 }
+          }
+      - name: Lint scripts (PSScriptAnalyzer, errors only)
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $r = Invoke-ScriptAnalyzer -Path scripts -Severity Error
+          $r | Format-Table -AutoSize
+          if ($r) { exit 1 }
+
+      - name: setup.ps1 (Windows PowerShell 5.1)
+        shell: powershell
+        run: .\scripts\setup.ps1
+      - name: test-all.ps1 (PowerShell 7) without the browser tests
+        shell: pwsh
+        run: .\scripts\test-all.ps1 -SkipE2E
+      - name: Playwright end-to-end
+        shell: pwsh
+        working-directory: frontend
+        run: npm run e2e
+      - name: smoke.ps1 (Windows PowerShell 5.1) - run.ps1 end to end
+        shell: powershell
+        run: .\scripts\smoke.ps1
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-windows
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
