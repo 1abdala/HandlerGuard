@@ -26,7 +26,21 @@ export const useAgentStore = create<AgentStore>((set) => ({
   error: null,
 
   setStatus: (status) => set({ status }),
-  setInvestigation: (investigation) => set({ investigation }),
+  setInvestigation: (investigation) =>
+    set((s) => {
+      // The HTTP response to "run" can arrive after the SignalR "reportReady" push for the same (very fast) run:
+      // never let a stale Running view overwrite a finished one.
+      const cur = s.investigation
+      if (
+        cur &&
+        investigation &&
+        cur.id === investigation.id &&
+        cur.status !== 'Running' &&
+        investigation.status === 'Running'
+      )
+        return s
+      return { investigation }
+    }),
   pushStep: (investigationId, step) =>
     set((s) => {
       const current = s.investigation

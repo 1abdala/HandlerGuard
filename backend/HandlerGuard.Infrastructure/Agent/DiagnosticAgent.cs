@@ -31,6 +31,9 @@ public sealed class Investigation
 
     public string Id { get; }
 
+    /// <summary>Machine session the investigation belongs to (null if none was active).</summary>
+    public int? SessionId { get; init; }
+
     public DateTimeOffset StartedAt { get; }
 
     public string RequestedBy { get; }
@@ -244,11 +247,13 @@ public sealed class InvestigationService
     private readonly object _gate = new();
     private readonly DiagnosticAgent _agent;
     private readonly TimeProvider _time;
+    private readonly IMachineContext _context;
 
-    public InvestigationService(DiagnosticAgent agent, TimeProvider time)
+    public InvestigationService(DiagnosticAgent agent, TimeProvider time, IMachineContext context)
     {
         _agent = agent;
         _time = time;
+        _context = context;
     }
 
     public Investigation Start(string requestedBy)
@@ -261,7 +266,7 @@ public sealed class InvestigationService
                 throw new ConflictException("A diagnostic investigation is already running.", "investigation_running");
             }
 
-            run = new Investigation(Guid.NewGuid().ToString("N")[..12], _time.GetUtcNow(), requestedBy);
+            run = new Investigation(Guid.NewGuid().ToString("N")[..12], _time.GetUtcNow(), requestedBy) { SessionId = _context.SessionId };
             _runs[run.Id] = run;
             foreach (var old in _runs.Values.OrderBy(r => r.StartedAt).SkipLast(20).ToList())
             {
@@ -285,7 +290,9 @@ public sealed class InvestigationService
     {
         lock (_gate)
         {
-            return _runs.Values.OrderByDescending(r => r.StartedAt).FirstOrDefault();
+            // A reset or a new session starts from a clean slate: an old session's investigation is not "current".
+            var current = _context.SessionId;
+            return _runs.Values.Where(r => r.SessionId == current).OrderByDescending(r => r.StartedAt).FirstOrDefault();
         }
     }
 }

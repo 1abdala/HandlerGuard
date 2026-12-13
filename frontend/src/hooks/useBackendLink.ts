@@ -37,7 +37,18 @@ export function useBackendLink(factory?: HubFactory): void {
       }
     }
 
+    let lastSession: number | null = null
     const onSnapshot = (snapshot: MachineSnapshot) => {
+      // A new machine session (reset / restart) invalidates the previous diagnosis and its proposals.
+      if (lastSession !== null && snapshot.sessionNumber !== lastSession) {
+        agent.setInvestigation(null)
+        void diagnosticsApi
+          .proposals()
+          .then((p) => !cancelled && agent.setProposals(p))
+          .catch(() => undefined)
+        agent.touchHistory()
+      }
+      lastSession = snapshot.sessionNumber
       setLatestSnapshot(snapshot)
       pending = snapshot
       const wait = VIEW_THROTTLE_MS - (Date.now() - lastFlush)

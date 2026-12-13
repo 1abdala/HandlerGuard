@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { diagnosticsApi, operatorName } from '../services/diagnosticsApi'
 import { useAgentStore } from '../store/agentStore'
 import { useMachineStore } from '../store/machineStore'
@@ -25,6 +25,19 @@ export function DiagnosisPanel() {
   // Show the investigation's own proposal, and any other proposal still waiting for a decision.
   const shown = [...(linked ? [linked] : []), ...pending.filter((p) => p.id !== linked?.id)]
   const decided = proposals.filter((p) => !shown.some((x) => x.id === p.id)).slice(0, 6)
+
+  // Safety net: if the SignalR push is missed (reconnect, race) poll the run until it finishes.
+  const runningId = running ? investigation?.id : undefined
+  useEffect(() => {
+    if (!runningId) return
+    const timer = setInterval(() => {
+      diagnosticsApi
+        .investigation(runningId)
+        .then((i) => i.status !== 'Running' && setInvestigation(i))
+        .catch(() => undefined)
+    }, 1500)
+    return () => clearInterval(timer)
+  }, [runningId, setInvestigation])
 
   const run = async () => {
     setStarting(true)
