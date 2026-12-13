@@ -556,7 +556,7 @@ public sealed partial class SimulationEngine
             case DeviceLocation.Tray:
             {
                 var (lx, ly) = SlotLocal(d.Slot);
-                return (_o.TrayX + lx + _trayOffsetX, ly + _trayOffsetY, 3);
+                return (_o.TrayX + lx + _trayOffsetX, ly + _trayOffsetY, 10);
             }
 
             case DeviceLocation.Gripper:

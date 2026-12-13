@@ -1,7 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { useAppStore } from '../store/appStore'
+import { getLatestSnapshot, resetLiveState } from '../store/liveState'
+import { useMachineStore } from '../store/machineStore'
+import { CONFIG, makeSnapshot } from '../test/fixtures'
 import { MachineHubClient, type HubLike } from '../services/hubClient'
 
 class FakeHub implements HubLike {
@@ -99,29 +103,48 @@ describe('MachineHubClient', () => {
 describe('App backend link', () => {
   beforeEach(() => {
     useAppStore.setState({ connection: 'connecting', health: null, healthError: null })
+    useMachineStore.setState({ view: null, telemetry: [], alarmHistory: [], events: [], selected: null })
+    resetLiveState()
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows health information returned by the API', async () => {
+  const health = (over: Record<string, unknown> = {}) => ({
+    status: 'ok',
+    version: '1.2.3',
+    serverTime: new Date().toISOString(),
+    database: true,
+    llmConfigured: false,
+    ...over,
+  })
+  const stubApi = (healthBody: unknown = health()) =>
     vi.stubGlobal(
       'fetch',
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({
-              status: 'ok',
-              version: '1.2.3',
-              serverTime: new Date().toISOString(),
-              database: true,
-              llmConfigured: false,
-            }),
-            { status: 200 },
-          ),
-      ),
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/health')) return new Response(JSON.stringify(healthBody), { status: 200 })
+        if (url.includes('/machine/config')) return new Response(JSON.stringify(CONFIG), { status: 200 })
+        if (
+          url.includes('/api/faults/catalog') ||
+          url.includes('/api/telemetry') ||
+          url.includes('/api/alarms') ||
+          url.includes('/api/events')
+        )
+          return new Response('[]', { status: 200 })
+        return new Response('{}', { status: 404 })
+      }),
     )
-    render(<App hubFactory={() => new FakeHub()} />)
-    await waitFor(() => expect(screen.getByText(/Backend 1.2.3/)).toBeInTheDocument())
-    expect(screen.getByText(/not configured \(deterministic mode\)/)).toBeInTheDocument()
+
+  it('shows backend health and the deterministic-diagnostics mode when no LLM is configured', async () => {
+    stubApi()
+    render(<App hubFactory={() => new FakeHub()} hideScene />)
+    const chip = await screen.findByTestId('llm-chip')
+    expect(chip).toHaveTextContent('Deterministic diagnostics')
+    expect(chip).toHaveAttribute('title', expect.stringContaining('1.2.3'))
+  })
+
+  it('flags an unavailable database', async () => {
+    stubApi(health({ database: false, status: 'degraded' }))
+    render(<App hubFactory={() => new FakeHub()} hideScene />)
+    expect(await screen.findByText('Database unavailable')).toBeInTheDocument()
   })
 
   it('shows an error banner when the backend is unreachable', async () => {
@@ -131,7 +154,59 @@ describe('App backend link', () => {
         throw new TypeError('fetch failed')
       }),
     )
-    render(<App hubFactory={() => new FakeHub()} />)
+    render(<App hubFactory={() => new FakeHub()} hideScene />)
     expect(await screen.findByRole('alert')).toHaveTextContent(/Cannot reach the HandlerGuard backend/)
+  })
+
+  it('renders machine state pushed over SignalR and bootstraps data when connected', async () => {
+    stubApi()
+    const hub = new FakeHub()
+    render(<App hubFactory={() => hub} hideScene />)
+    await waitFor(() => expect(hub.handlers.has('snapshot')).toBe(true))
+
+    act(() => {
+      ;(hub.handlers.get('snapshot') as unknown as (s: unknown) => void)(
+        makeSnapshot({ state: 'Testing', step: 'Electrical test' }),
+      )
+    })
+
+    expect(await screen.findByTestId('machine-state')).toHaveAttribute('data-state', 'Testing')
+    expect(screen.getByTestId('machine-step')).toHaveTextContent('Electrical test')
+    await waitFor(() => expect(useMachineStore.getState().config).not.toBeNull())
+    expect(getLatestSnapshot()?.state).toBe('Testing')
+  })
+
+  it('appends machine events pushed over SignalR to the event log', async () => {
+    stubApi()
+    const hub = new FakeHub()
+    render(<App hubFactory={() => hub} hideScene />)
+    await waitFor(() => expect(hub.handlers.has('machineEvent')).toBe(true))
+    act(() => {
+      ;(hub.handlers.get('machineEvent') as unknown as (e: unknown) => void)({
+        id: 9,
+        simTime: 3,
+        timestamp: '2026-01-01T08:00:03Z',
+        type: 'AlarmRaised',
+        message: 'VAC_LOW raised',
+        state: 'Moving',
+        component: 'PickArm',
+        code: 'VAC_LOW',
+      })
+    })
+    await userEvent.click(screen.getByRole('tab', { name: /Events/ }))
+    expect(await screen.findByText('VAC_LOW raised')).toBeInTheDocument()
+  })
+
+  it('reflects reconnecting and disconnected connection states in the header', async () => {
+    stubApi()
+    const hub = new FakeHub()
+    render(<App hubFactory={() => hub} hideScene />)
+    await waitFor(() => expect(screen.getByRole('status')).toHaveAccessibleName(/Live/))
+    act(() => hub.reconnecting())
+    expect(screen.getByRole('status')).toHaveAccessibleName(/Reconnecting/)
+    act(() => hub.reconnected())
+    expect(screen.getByRole('status')).toHaveAccessibleName(/Live/)
+    act(() => hub.closed())
+    expect(screen.getByRole('status')).toHaveAccessibleName(/Offline/)
   })
 })

@@ -1,0 +1,33 @@
+/**
+ * Values the 3D scene actually rendered on its last frame. Exposed on `window.__handlerGuard` so end-to-end
+ * tests can prove the visualisation matches the authoritative simulator snapshot.
+ */
+export interface SceneProbe {
+  frames: number
+  armXmm: number
+  armZmm: number
+  tipY: number
+  lidAngle: number
+  gateAngle: number
+  trayOffsetXmm: number
+  deviceMeshes: number
+  vacuumGlow: number
+  inspectBeam: boolean
+  camera: [number, number, number]
+  cameraTarget: [number, number, number]
+}
+
+export const sceneProbe: SceneProbe = {
+  frames: 0,
+  armXmm: 0,
+  armZmm: 0,
+  tipY: 0,
+  lidAngle: 0,
+  gateAngle: 0,
+  trayOffsetXmm: 0,
+  deviceMeshes: 0,
+  vacuumGlow: 0,
+  inspectBeam: false,
+  camera: [0, 0, 0],
+  cameraTarget: [0, 0, 0],
+}

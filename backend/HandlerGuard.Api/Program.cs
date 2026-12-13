@@ -1,6 +1,9 @@
 using HandlerGuard.Api.Endpoints;
 using HandlerGuard.Api.Hubs;
 using HandlerGuard.Api.Infrastructure;
+using HandlerGuard.Api.Services;
+using HandlerGuard.Core.Application;
+using HandlerGuard.Core.Simulation;
 using HandlerGuard.Infrastructure;
 using HandlerGuard.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Cors.Infrastructure;
@@ -14,6 +17,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddEnvironmentVariables(prefix: "HANDLERGUARD_");
 
 builder.Services.AddHandlerGuardInfrastructure(builder.Configuration);
+builder.Services.Configure<SimulationOptions>(builder.Configuration.GetSection("Simulation"));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SimulationHost>();
+builder.Services.AddSingleton<IMachineController>(sp => sp.GetRequiredService<SimulationHost>());
+builder.Services.AddHostedService<SimulationBackgroundService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
@@ -43,6 +51,7 @@ if (serveFrontend)
 }
 
 app.MapHealthEndpoints();
+app.MapSimulationEndpoints();
 app.MapHub<MachineHub>(MachineHub.Path);
 
 if (serveFrontend)

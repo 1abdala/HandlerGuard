@@ -74,6 +74,7 @@ public sealed record MachineSnapshot(
     SimulationMode Mode,
     MachineState State,
     string Step,
+    string StepId,
     double SimTime,
     DateTimeOffset Timestamp,
     double SpeedMultiplier,

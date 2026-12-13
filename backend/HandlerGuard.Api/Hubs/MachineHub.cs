@@ -1,3 +1,4 @@
+using HandlerGuard.Core.Application;
 using Microsoft.AspNetCore.SignalR;
 
 namespace HandlerGuard.Api.Hubs;
@@ -11,16 +12,21 @@ public class MachineHub : Hub
     public const string Path = "/hubs/machine";
 
     private readonly ILogger<MachineHub> _logger;
+    private readonly IMachineController _machine;
 
-    public MachineHub(ILogger<MachineHub> logger)
+    public MachineHub(ILogger<MachineHub> logger, IMachineController machine)
     {
         _logger = logger;
+        _machine = machine;
     }
 
     public override async Task OnConnectedAsync()
     {
         _logger.LogDebug("SignalR client connected: {ConnectionId}", Context.ConnectionId);
         await Clients.Caller.SendAsync(HubEvents.Connected, new { connectionId = Context.ConnectionId, serverTime = DateTimeOffset.UtcNow });
+
+        // A client that connects while paused/stopped would otherwise wait for the next change.
+        await Clients.Caller.SendAsync(HubEvents.Snapshot, _machine.GetSnapshot());
         await base.OnConnectedAsync();
     }
 }
@@ -30,6 +36,7 @@ public static class HubEvents
 {
     public const string Connected = "connected";
     public const string Snapshot = "snapshot";
+    public const string MachineEvent = "machineEvent";
     public const string AlarmsChanged = "alarmsChanged";
     public const string AgentProgress = "agentProgress";
     public const string ReportReady = "reportReady";

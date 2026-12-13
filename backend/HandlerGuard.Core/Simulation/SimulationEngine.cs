@@ -242,6 +242,7 @@ public sealed partial class SimulationEngine
             Mode,
             _sm.Current,
             CurrentStepLabel(),
+            _sm.Current == MachineState.Recovering ? "Recovery" : _steps[_stepIndex].Id.ToString(),
             SimTime,
             _startedAt + TimeSpan.FromSeconds(SimTime),
             SpeedMultiplier,

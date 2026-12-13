@@ -2,6 +2,7 @@
 export const HubEvents = {
   Connected: 'connected',
   Snapshot: 'snapshot',
+  MachineEvent: 'machineEvent',
   AlarmsChanged: 'alarmsChanged',
   AgentProgress: 'agentProgress',
   ReportReady: 'reportReady',
