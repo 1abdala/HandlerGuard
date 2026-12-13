@@ -41,6 +41,8 @@ builder.Services.AddOptions<CorsOptions>().Configure<IConfiguration>((o, config)
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseStatusCodePages(); // empty 4xx/5xx responses (bad JSON, 404, 415) become RFC 7807 problem details
+app.UseWebSecurity();
 app.UseCors();
 
 // Serve the built frontend from the same origin when it exists (single-process demo mode).
@@ -62,11 +64,9 @@ app.MapHub<MachineHub>(MachineHub.Path);
 
 if (serveFrontend)
 {
-    app.MapFallbackToFile("index.html", new StaticFileOptions { FileProvider = new PhysicalFileProvider(distPath) });
+    // Client-side routes fall back to the SPA shell, but an unknown /api or /hubs path must stay a JSON 404.
+    app.MapFallbackToFile("{*path:regex(^(?!api/|api$|hubs/).*$)}", "index.html", new StaticFileOptions { FileProvider = new PhysicalFileProvider(distPath) });
 }
-
-// An unknown /api route must be a JSON 404, never the SPA shell.
-app.MapFallback("/api/{**rest}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Not found"));
 
 await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();
 app.Logger.LogInformation("HandlerGuard API starting. Frontend served from backend: {Serve}", serveFrontend);

@@ -46,6 +46,11 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
     private readonly TimeProvider _time;
     private readonly ILogger<RecoveryService> _logger;
 
+    // Operator decisions on proposals are serialised. Without this, concurrent approvals (double click, two operators,
+    // an approve racing a reject) each read "Pending" and each wrote their own decision, execution record and audit
+    // entry; a refused duplicate then overwrote the status of the one recovery that really ran.
+    private readonly SemaphoreSlim _decisionGate = new(1, 1);
+
     public RecoveryService(
         IDbContextFactory<HandlerGuardDbContext> factory,
         IMachineController machine,
@@ -67,6 +72,19 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
     // ----- proposing (the only operation available to the diagnostic agent) -----
 
     public async Task<RecoveryProposalResult> ProposeAsync(ProposeRecoveryRequest request, CancellationToken ct = default)
+    {
+        await _decisionGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await ProposeCoreAsync(request, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _decisionGate.Release();
+        }
+    }
+
+    private async Task<RecoveryProposalResult> ProposeCoreAsync(ProposeRecoveryRequest request, CancellationToken ct)
     {
         var snapshot = _machine.GetSnapshot();
         var validation = RecoveryPolicy.Validate(request.Action, snapshot.State, snapshot.ActiveAlarms);
@@ -121,6 +139,19 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
     public async Task<RecoveryProposalDto> ApproveAsync(int proposalId, string? actionName, string? operatorName, CancellationToken ct = default)
     {
         var op = RequireOperator(operatorName);
+        await _decisionGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await ApproveCoreAsync(proposalId, actionName, op, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _decisionGate.Release();
+        }
+    }
+
+    private async Task<RecoveryProposalDto> ApproveCoreAsync(int proposalId, string? actionName, string op, CancellationToken ct)
+    {
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var proposal = await db.Proposals.Include(p => p.Executions).FirstOrDefaultAsync(p => p.Id == proposalId, ct).ConfigureAwait(false)
             ?? throw new NotFoundException($"Recovery proposal {proposalId} not found.", "proposal_not_found");
@@ -163,7 +194,11 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
         var execution = new RecoveryExecutionRecord { Proposal = proposal, Attempt = attempt, StartedAt = now };
         db.Executions.Add(execution);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        await _audit.WriteAsync(op, "RecoveryApproved", "RecoveryProposal", proposalId.ToString(CultureInfo.InvariantCulture), proposal.SessionId, action.ToString(), ct).ConfigureAwait(false);
+
+        // From here on the decision is recorded and the engine is about to act: a client disconnecting (ct) must not
+        // be able to leave a proposal "Executing" with no recovery running, or an approval without its audit entry.
+        var commit = CancellationToken.None;
+        await _audit.WriteAsync(op, "RecoveryApproved", "RecoveryProposal", proposalId.ToString(CultureInfo.InvariantCulture), proposal.SessionId, action.ToString(), commit).ConfigureAwait(false);
 
         try
         {
@@ -175,19 +210,32 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
             execution.CompletedAt = _time.GetUtcNow();
             execution.Success = false;
             execution.Result = ex.Message;
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            await _audit.WriteAsync("system", "RecoveryStartFailed", "RecoveryProposal", proposalId.ToString(CultureInfo.InvariantCulture), proposal.SessionId, ex.Message, ct).ConfigureAwait(false);
-            await NotifyAsync(proposalId, ct).ConfigureAwait(false);
+            await db.SaveChangesAsync(commit).ConfigureAwait(false);
+            await _audit.WriteAsync("system", "RecoveryStartFailed", "RecoveryProposal", proposalId.ToString(CultureInfo.InvariantCulture), proposal.SessionId, ex.Message, commit).ConfigureAwait(false);
+            await NotifyAsync(proposalId, commit).ConfigureAwait(false);
             throw;
         }
 
-        await NotifyAsync(proposalId, ct).ConfigureAwait(false);
-        return await GetAsync(proposalId, ct).ConfigureAwait(false);
+        await NotifyAsync(proposalId, commit).ConfigureAwait(false);
+        return await GetAsync(proposalId, commit).ConfigureAwait(false);
     }
 
     public async Task<RecoveryProposalDto> RejectAsync(int proposalId, string? note, string? operatorName, CancellationToken ct = default)
     {
         var op = RequireOperator(operatorName);
+        await _decisionGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await RejectCoreAsync(proposalId, note, op, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _decisionGate.Release();
+        }
+    }
+
+    private async Task<RecoveryProposalDto> RejectCoreAsync(int proposalId, string? note, string op, CancellationToken ct)
+    {
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var proposal = await db.Proposals.FirstOrDefaultAsync(p => p.Id == proposalId, ct).ConfigureAwait(false)
             ?? throw new NotFoundException($"Recovery proposal {proposalId} not found.", "proposal_not_found");
@@ -263,6 +311,13 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
         var proposal = await db.Proposals.Include(p => p.Executions).FirstOrDefaultAsync(p => p.Id == proposalId, ct).ConfigureAwait(false);
         if (proposal is null)
         {
+            return;
+        }
+
+        if (proposal.Status != ProposalStatus.Executing)
+        {
+            // Only an execution that is really in flight can complete (guards against duplicate/late events).
+            _logger.LogWarning("Ignoring recovery completion for proposal {Id} in status {Status}", proposalId, proposal.Status);
             return;
         }
 

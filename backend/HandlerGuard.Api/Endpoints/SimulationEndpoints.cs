@@ -97,7 +97,8 @@ public static class SimulationEndpoints
     private static async Task<IResult> Do(IMachineController machine, HttpContext http, IAuditLog audit, string action, Action command, string? details = null)
     {
         command();
-        await audit.WriteAsync(OperatorContext.Name(http), action, "Machine", null, null, details, http.RequestAborted);
+        // The command has already taken effect, so its audit entry must not be lost if the client disconnects.
+        await audit.WriteAsync(OperatorContext.Name(http), action, "Machine", null, null, details, CancellationToken.None);
         return Results.Ok(machine.GetSnapshot());
     }
 }

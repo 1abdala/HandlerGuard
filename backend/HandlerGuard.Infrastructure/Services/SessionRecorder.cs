@@ -71,6 +71,7 @@ public sealed class SessionRecorder : IMachineEventHandler, IMachineSnapshotObse
             s.EndedAt = lastSummary ?? s.StartedAt;
             s.EndReason = "interrupted";
             await CloseOpenFaultsAsync(db, s.Id, s.EndedAt.Value, cancellationToken).ConfigureAwait(false);
+            await ResolveOpenProposalsAsync(db, s.Id, "interrupted", cancellationToken).ConfigureAwait(false);
         }
 
         if (open.Count > 0)
@@ -228,13 +229,7 @@ public sealed class SessionRecorder : IMachineEventHandler, IMachineSnapshotObse
         session.EndReason = reason;
         await CloseOpenFaultsAsync(db, id, last.Timestamp, ct).ConfigureAwait(false);
 
-        // Proposals still waiting for a decision can never be approved once the session is over.
-        var pending = await db.Proposals.Where(p => p.SessionId == id && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved)).ToListAsync(ct).ConfigureAwait(false);
-        foreach (var p in pending)
-        {
-            p.Status = ProposalStatus.Expired;
-            p.DecisionNote ??= $"Session ended ({reason}) before a decision was made.";
-        }
+        await ResolveOpenProposalsAsync(db, id, reason, ct).ConfigureAwait(false);
 
         // Written in the same transaction as the session close so "ended" and its audit record cannot diverge.
         db.AuditLog.Add(new AuditLogRecord
@@ -248,6 +243,39 @@ public sealed class SessionRecorder : IMachineEventHandler, IMachineSnapshotObse
             Details = reason,
         });
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A session that is over (cleanly or not) can no longer act on its proposals: undecided ones expire and a recovery
+    /// that was mid-execution is recorded as interrupted, so the operator never sees an approvable proposal for a dead
+    /// session or a recovery that is "Executing" forever.
+    /// </summary>
+    private async Task ResolveOpenProposalsAsync(HandlerGuardDbContext db, int sessionId, string reason, CancellationToken ct)
+    {
+        var now = _time.GetUtcNow();
+        var open = await db.Proposals.Include(p => p.Executions)
+            .Where(p => p.SessionId == sessionId && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Executing))
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var p in open)
+        {
+            if (p.Status == ProposalStatus.Executing)
+            {
+                p.Status = ProposalStatus.Failed;
+                foreach (var x in p.Executions.Where(x => x.CompletedAt == null))
+                {
+                    x.CompletedAt = now;
+                    x.Success = false;
+                    x.Result = $"Interrupted: the machine session ended ({reason}) before the recovery finished.";
+                }
+
+                p.DecisionNote ??= $"Session ended ({reason}) during execution.";
+            }
+            else
+            {
+                p.Status = ProposalStatus.Expired;
+                p.DecisionNote ??= $"Session ended ({reason}) before a decision was made.";
+            }
+        }
     }
 
     private static void ApplyCounters(MachineSessionRecord s, MachineSnapshot snap)
