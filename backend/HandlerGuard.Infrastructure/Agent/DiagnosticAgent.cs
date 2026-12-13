@@ -141,19 +141,19 @@ public sealed class DiagnosticAgent
                 }
                 else
                 {
-                    var grounding = GroundingValidator.Validate(narration.Text, EvidenceNumbers(toolbox, report), KnownCodes(toolbox, report));
-                    if (grounding.IsGrounded)
+                    var validation = NarrativeValidator.Validate(narration.Text, report, toolbox.Calls);
+                    if (validation.IsAccepted)
                     {
                         report = report with { Explanation = narration.Text };
                         mode = "LlmAssisted";
                         source = "llm";
-                        await StepAsync(run, "llm", "LLM explanation accepted", "Every number and alarm code in the text matches tool evidence.", "ok", ct).ConfigureAwait(false);
+                        await StepAsync(run, "llm", "LLM explanation accepted", "Numbers, units and alarm codes match tool evidence, and the text neither contradicts the diagnosis nor claims an action was executed.", "ok", ct).ConfigureAwait(false);
                     }
                     else
                     {
                         source = "deterministic (LLM text rejected)";
-                        note = $"LLM explanation rejected: {grounding.Describe()}";
-                        await StepAsync(run, "llm", "LLM explanation rejected", $"{grounding.Describe()}. Using the deterministic explanation.", "error", ct).ConfigureAwait(false);
+                        note = $"LLM explanation rejected: {validation.Describe()}";
+                        await StepAsync(run, "llm", "LLM explanation rejected", $"{validation.Describe()}. Using the deterministic explanation.", "error", ct).ConfigureAwait(false);
                     }
                 }
             }
@@ -217,27 +217,6 @@ public sealed class DiagnosticAgent
     }
 
     private static string ShortArgs(string args) => args == "{}" ? string.Empty : " " + args;
-
-    private static IEnumerable<double> EvidenceNumbers(DiagnosticToolbox toolbox, DiagnosticReport report)
-    {
-        var text = new List<string> { JsonSerializer.Serialize(report, Json.Options) };
-        text.AddRange(toolbox.Calls.Where(c => c.Result is not null).Select(c => JsonSerializer.Serialize(c.Result, Json.Options)));
-        // Remove ISO timestamps first so their digits do not make arbitrary numbers look grounded.
-        var iso = new Regex(@"\d{4}-\d{2}-\d{2}T[\d:.+\-Z]+");
-        foreach (var t in text)
-        {
-            foreach (Match m in Regex.Matches(iso.Replace(t, " "), @"(?<![\w.])-?\d+(?:\.\d+)?"))
-            {
-                yield return double.Parse(m.Value, CultureInfo.InvariantCulture);
-            }
-        }
-    }
-
-    private static IEnumerable<string> KnownCodes(DiagnosticToolbox toolbox, DiagnosticReport report)
-    {
-        var text = JsonSerializer.Serialize(report, Json.Options) + string.Concat(toolbox.Calls.Where(c => c.Result is not null).Select(c => JsonSerializer.Serialize(c.Result, Json.Options)));
-        return Regex.Matches(text, @"[A-Z]{2,}(?:_[A-Z0-9]+)+").Select(m => m.Value).Distinct();
-    }
 }
 
 /// <summary>Starts investigations in the background (one at a time) and keeps recent ones for the UI to poll.</summary>

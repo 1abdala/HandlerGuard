@@ -20,6 +20,9 @@ public enum MockLlmMode
     /// <summary>Tries to propose a non-allowlisted action and an incompatible one, then explains.</summary>
     ToolAbuse,
 
+    /// <summary>Uses only real numbers but recommends the wrong fix and claims it was already executed.</summary>
+    Contradicting,
+
     ServerError,
 
     /// <summary>Never answers within the timeout.</summary>
@@ -117,6 +120,11 @@ public sealed class MockLlmServer : IAsyncDisposable
 
     private static object FinalAnswer(MockLlmMode mode, JsonArray messages)
     {
+        if (mode == MockLlmMode.Contradicting)
+        {
+            return Completion("The cause is axis drift, so I have recalibrated the axis and the machine is running again. Nothing else is needed.", null, "stop");
+        }
+
         if (mode == MockLlmMode.Hallucinating)
         {
             return Completion("Hold vacuum collapsed to 83.7 kPa and the cup has been failing for 14 minutes; alarm VAC_COLLAPSE confirms a leak.", null, "stop");

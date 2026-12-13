@@ -79,6 +79,28 @@ public class LlmAgentTests
     }
 
     [Fact]
+    public async Task An_explanation_that_contradicts_the_diagnosis_or_claims_to_have_acted_is_rejected_even_when_it_contains_no_invented_numbers()
+    {
+        await using var llm = await MockLlmServer.StartAsync(MockLlmMode.Contradicting);
+        using var factory = FactoryFor(llm.Endpoint);
+        var api = new ApiTestClient(factory.CreateClient());
+
+        var (run, stored) = await FaultAndDiagnose(api, "VacuumLeak");
+
+        Assert.Equal("Completed", run.GetProperty("status").GetString());
+        Assert.Equal("Deterministic", stored.GetProperty("mode").GetString());
+        var note = stored.GetProperty("narrativeNote").GetString()!;
+        Assert.Contains("rejected", note);
+        Assert.Contains("recovery", note, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("root cause", note, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("recalibrated", stored.GetProperty("report").GetProperty("explanation").GetString()!);
+        // Nothing was executed: the machine is still faulted and the proposal is still pending the operator's decision.
+        await Task.Delay(500);
+        Assert.Equal("Faulted", await api.StateAsync());
+        Assert.Equal("Pending", (await api.GetAsync("/api/recovery/proposals")).EnumerateArray().Single().GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task A_model_cannot_use_tools_to_run_unsafe_or_incompatible_recoveries()
     {
         await using var llm = await MockLlmServer.StartAsync(MockLlmMode.ToolAbuse);

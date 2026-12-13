@@ -76,8 +76,13 @@ public sealed class HistoryService
         var faults = await db.FaultEvents.AsNoTracking().Where(f => f.SessionId == id).OrderBy(f => f.Id).ToListAsync(ct).ConfigureAwait(false);
         var reports = await db.Reports.AsNoTracking().Where(r => r.SessionId == id).OrderBy(r => r.Id).ToListAsync(ct).ConfigureAwait(false);
         var proposals = await db.Proposals.Include(p => p.Executions).AsNoTracking().Where(p => p.SessionId == id).OrderBy(p => p.Id).ToListAsync(ct).ConfigureAwait(false);
-        var alarms = await db.Alarms.AsNoTracking().Where(a => a.SessionId == id).OrderBy(a => a.RaisedAt).ToListAsync(ct).ConfigureAwait(false);
-        var telemetry = await db.TelemetrySummaries.AsNoTracking().Where(t => t.SessionId == id).OrderBy(t => t.At).ToListAsync(ct).ConfigureAwait(false);
+        var alarms = await db.Alarms.AsNoTracking().Where(a => a.SessionId == id).OrderBy(a => a.RaisedAt).Take(1000).ToListAsync(ct).ConfigureAwait(false);
+
+        // A long session stores one summary per 5 simulated seconds. Downsample in SQL (about 240 points) instead of
+        // loading every row just to throw most of them away.
+        var telemetryCount = await db.TelemetrySummaries.Where(t => t.SessionId == id).CountAsync(ct).ConfigureAwait(false);
+        var step = Math.Max(1, telemetryCount / 240);
+        var telemetry = await db.TelemetrySummaries.AsNoTracking().Where(t => t.SessionId == id && t.Id % step == 0).OrderBy(t => t.At).Take(300).ToListAsync(ct).ConfigureAwait(false);
 
         var traces = faults.Select(f => new FaultTraceDto(
             f.Id,
@@ -92,13 +97,12 @@ public sealed class HistoryService
             [.. reports.Where(r => r.FaultEventId == f.Id).Select(ToReportSummary)],
             [.. proposals.Where(p => p.FaultEventId == f.Id).Select(RecoveryService.ToDto)])).ToList();
         var unlinked = reports.Where(r => r.FaultEventId is null).Select(ToReportSummary).ToList();
-        var step = Math.Max(1, telemetry.Count / 240);
         return new SessionDetailDto(
             ToSummary(s, reports.Count, proposals.Count),
             traces,
             unlinked,
             [.. alarms.Select(a => new AlarmRecordDto(a.Id, a.Code, a.Severity, a.Component, a.Message, a.RaisedAt, a.ClearedAt, a.ClearReason, a.FaultEventId))],
-            [.. telemetry.Where((_, i) => i % step == 0).Select(t => new TelemetrySummaryDto(t.At, t.ToSimTime, t.State, t.VacuumHoldMean, t.MotorCurrentMean, t.PositioningErrorMean, t.TemperatureMean, t.VisionResponseMean, t.CycleTimeSec, t.AvailabilityPct))]);
+            [.. telemetry.Select(t => new TelemetrySummaryDto(t.At, t.ToSimTime, t.State, t.VacuumHoldMean, t.MotorCurrentMean, t.PositioningErrorMean, t.TemperatureMean, t.VisionResponseMean, t.CycleTimeSec, t.AvailabilityPct))]);
     }
 
     public async Task<IReadOnlyList<AuditEntryDto>> AuditAsync(int? sessionId, string? entityType, string? entityId, int limit, CancellationToken ct = default)
