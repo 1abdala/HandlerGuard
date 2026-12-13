@@ -99,7 +99,15 @@ public sealed class SessionRecorder : IMachineEventHandler, IMachineSnapshotObse
             {
                 // The host tore the service provider down first. The session stays open in the database and is
                 // closed as "interrupted" by the next start-up, so nothing is lost silently.
-                _logger.LogWarning("Could not close session {Id} cleanly during shutdown; it will be marked interrupted on next start", SessionId);
+                try
+                {
+                    _logger.LogWarning("Could not close session {Id} cleanly during shutdown; it will be marked interrupted on next start", SessionId);
+                }
+                catch (Exception ex) when (ex is ObjectDisposedException or AggregateException)
+                {
+                    // Logging providers (e.g. the Windows event log) can be disposed by the same teardown; a log line
+                    // that cannot be written must never turn a clean shutdown into an exception.
+                }
             }
         }
     }

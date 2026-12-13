@@ -39,7 +39,7 @@ public class StartupTests
         await process.WaitForExitAsync(cts.Token);
         var text = await output + await error;
 
-        Assert.Equal(98, process.ExitCode);
+        Assert.True(process.ExitCode == 98, $"exit code {process.ExitCode}; dll={dll}; files={string.Join(',', Directory.GetFiles(Path.GetDirectoryName(dll)!, "HandlerGuard.Api*").Select(Path.GetFileName))}; output:\n{text}");
         Assert.Contains("already in use", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Unhandled exception", text, StringComparison.OrdinalIgnoreCase);
         try { File.Delete(db); } catch (IOException) { }
