@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\HandlerGuard.Core\HandlerGuard.Core.csproj" />
+    <ProjectReference Include="..\HandlerGuard.Infrastructure\HandlerGuard.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HandlerGuard.Tests" />
+  </ItemGroup>
+</Project>

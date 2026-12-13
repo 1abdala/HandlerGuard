@@ -1,0 +1,64 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+
+namespace HandlerGuard.Tests.Integration;
+
+/// <summary>Boots the real API against an isolated temporary SQLite file.</summary>
+public sealed class HandlerGuardFactory : WebApplicationFactory<Program>
+{
+    public HandlerGuardFactory()
+        : this(null)
+    {
+    }
+
+    /// <summary>Not public: xUnit class fixtures require exactly one public constructor.</summary>
+    internal HandlerGuardFactory(string? databasePath)
+    {
+        DatabasePath = databasePath ?? Path.Combine(Path.GetTempPath(), $"hg-test-{Guid.NewGuid():N}.db");
+    }
+
+    public string DatabasePath { get; }
+
+    public Dictionary<string, string?> ExtraSettings { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.ConfigureAppConfiguration((_, config) =>
+        {
+            var settings = new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:HandlerGuard"] = $"Data Source={DatabasePath}",
+                ["Frontend:DistPath"] = "does-not-exist",
+                ["Llm:Endpoint"] = string.Empty,
+            };
+            foreach (var kv in ExtraSettings)
+            {
+                settings[kv.Key] = kv.Value;
+            }
+
+            config.AddInMemoryCollection(settings);
+        });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
+            {
+                try
+                {
+                    File.Delete(DatabasePath + suffix);
+                }
+                catch (IOException)
+                {
+                    // Best effort cleanup of temp files.
+                }
+            }
+        }
+    }
+}

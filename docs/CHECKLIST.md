@@ -10,10 +10,11 @@ Legend: `[x]` done and verified by a real run · `[~]` partly done · `[ ]` not 
 - [x] Architecture doc and checklist
 
 ## Phase 1 — Foundation
-- [ ] Solution + 4 backend projects, central package management
-- [ ] Health endpoint, SignalR hub, SQLite config, env-based settings, error handling
-- [ ] Vite React TS frontend, REST + SignalR connection indicator
-- [ ] Integration tests (health, hub connect)
+- [x] Solution + 4 backend projects, central package management, analyzers, warnings-as-errors
+- [x] Health endpoint, SignalR hub, SQLite + EF migration applied at startup, env-based settings (`HANDLERGUARD_` prefix), ProblemDetails error handling
+- [x] Vite React TS frontend (strict TS, ESLint, Prettier, Vitest), REST client + SignalR client with reconnect, connection indicator
+- [x] Integration tests (health, JSON 404, hub greeting, migration) + frontend hub/health tests
+- [x] Verified live: backend serves built frontend; browser shows "Live" and backend health
 
 ## Phase 2 — Simulation engine
 - [ ] State machine + invalid transition tests

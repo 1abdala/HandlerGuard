@@ -1,0 +1,62 @@
+using HandlerGuard.Api.Endpoints;
+using HandlerGuard.Api.Hubs;
+using HandlerGuard.Api.Infrastructure;
+using HandlerGuard.Infrastructure;
+using HandlerGuard.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.FileProviders;
+using System.Text.Json.Serialization;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Environment variables such as HANDLERGUARD_Llm__Endpoint override appsettings.json (see .env.example).
+builder.Configuration.AddEnvironmentVariables(prefix: "HANDLERGUARD_");
+
+builder.Services.AddHandlerGuardInfrastructure(builder.Configuration);
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddCors();
+builder.Services.AddOptions<CorsOptions>().Configure<IConfiguration>((o, config) =>
+{
+    var origins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+    o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
+});
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseCors();
+
+// Serve the built frontend from the same origin when it exists (single-process demo mode).
+var distPath = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, app.Configuration["Frontend:DistPath"] ?? "frontend/dist"));
+var serveFrontend = Directory.Exists(distPath) && File.Exists(Path.Combine(distPath, "index.html"));
+if (serveFrontend)
+{
+    var files = new PhysicalFileProvider(distPath);
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
+}
+
+app.MapHealthEndpoints();
+app.MapHub<MachineHub>(MachineHub.Path);
+
+if (serveFrontend)
+{
+    app.MapFallbackToFile("index.html", new StaticFileOptions { FileProvider = new PhysicalFileProvider(distPath) });
+}
+
+// An unknown /api route must be a JSON 404, never the SPA shell.
+app.MapFallback("/api/{**rest}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Not found"));
+
+await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+app.Logger.LogInformation("HandlerGuard API starting. Frontend served from backend: {Serve}", serveFrontend);
+
+await app.RunAsync();
+
+/// <summary>Marker so integration tests can use WebApplicationFactory&lt;Program&gt;.</summary>
+public partial class Program;
