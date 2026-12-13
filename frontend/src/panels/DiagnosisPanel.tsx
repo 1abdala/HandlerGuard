@@ -27,7 +27,14 @@ export function DiagnosisPanel() {
   const pending = proposals.filter((p) => p.status === 'Pending')
   // Show the investigation's own proposal, and any other proposal still waiting for a decision.
   const shown = [...(linked ? [linked] : []), ...pending.filter((p) => p.id !== linked?.id)]
-  const decided = proposals.filter((p) => !shown.some((x) => x.id === p.id)).slice(0, 6)
+  // Recent decisions of THIS machine session only: proposals stored from earlier sessions belong in the History tab and
+  // must not masquerade as part of the current run.
+  const lastSessionId = useAgentStore((s) => s.sessionId)
+  const sessionId = investigation?.report?.sessionId ?? lastSessionId ?? linked?.sessionId ?? null
+  const decided = proposals
+    .filter((p) => !shown.some((x) => x.id === p.id))
+    .filter((p) => (investigation ? sessionId === null || p.sessionId === sessionId : false))
+    .slice(0, 6)
 
   // Safety net: if the SignalR push is missed (reconnect, race) poll the run until it finishes.
   const runningId = running ? investigation?.id : undefined

@@ -91,7 +91,6 @@ export function StatusMarker({ id, bounds, tag = true, lamp }: Props) {
         <Html
           position={[0, size[1] / 2 + 0.25, 0]}
           center
-          distanceFactor={9}
           zIndexRange={[20, 0]}
           style={{ pointerEvents: 'none' }}
         >

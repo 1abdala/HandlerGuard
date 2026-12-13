@@ -58,6 +58,7 @@ export interface Scene {
   lidAngle: number
   gateAngle: number
   trayOffsetXmm: number
+  signal: 'off' | 'green' | 'amber' | 'red'
   deviceMeshes: number
   camera: [number, number, number]
   cameraTarget: [number, number, number]

@@ -274,3 +274,12 @@ describe('OperatorBar', () => {
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
   })
 })
+
+describe('yield KPI', () => {
+  it('shows a dash until a device has been sorted, then the pass share', async () => {
+    const { yieldLabel } = await import('./ViewportOverlay')
+    expect(yieldLabel(0, 0)).toBe('—')
+    expect(yieldLabel(3, 1)).toBe('75%')
+    expect(yieldLabel(0, 4)).toBe('0%')
+  })
+})

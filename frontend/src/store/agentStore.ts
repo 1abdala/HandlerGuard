@@ -27,6 +27,8 @@ const isOlderThan = (incoming: RecoveryProposal, current: RecoveryProposal): boo
 interface AgentStore {
   status: DiagnosticsStatus | null
   investigation: Investigation | null
+  /** Stored session of the latest finished report; kept while the next investigation is still running. */
+  sessionId: number | null
   proposals: RecoveryProposal[]
   /** Bumped whenever persisted history may have changed, so the History tab refetches. */
   historyVersion: number
@@ -47,6 +49,7 @@ interface AgentStore {
 export const useAgentStore = create<AgentStore>((set) => ({
   status: null,
   investigation: null,
+  sessionId: null,
   proposals: [],
   historyVersion: 0,
   operator: operatorName.get(),
@@ -70,7 +73,10 @@ export const useAgentStore = create<AgentStore>((set) => ({
         investigation.status === 'Running'
       )
         return s
-      return { investigation }
+      return {
+        investigation,
+        sessionId: investigation?.report?.sessionId ?? (investigation ? s.sessionId : null),
+      }
     }),
   pushStep: (investigationId, step) =>
     set((s) => {

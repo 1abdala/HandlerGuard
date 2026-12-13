@@ -341,11 +341,11 @@ select:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: rgba(10, 14, 20, 0.72);
+  background: rgba(14, 19, 27, 0.9);
   padding: 8px 12px;
   border-radius: 6px;
-  border: 1px solid var(--line);
-  backdrop-filter: blur(4px);
+  border: 1px solid #2c3a4d;
+  box-shadow: 0 4px 14px rgba(15, 22, 34, 0.28);
 }
 .hud-step {
   font-weight: 600;
@@ -365,10 +365,15 @@ select:disabled {
 .counters {
   display: flex;
   gap: 14px;
-  background: rgba(10, 14, 20, 0.72);
+  background: rgba(14, 19, 27, 0.9);
   padding: 8px 14px;
   border-radius: 6px;
-  border: 1px solid var(--line);
+  border: 1px solid #2c3a4d;
+  box-shadow: 0 4px 14px rgba(15, 22, 34, 0.28);
+}
+.kpi-yield {
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
 }
 .counters div {
   display: flex;
@@ -399,8 +404,8 @@ select:disabled {
   display: flex;
   gap: 12px;
   font-size: 11px;
-  color: var(--muted);
-  background: rgba(10, 14, 20, 0.6);
+  color: #c4cfdd;
+  background: rgba(14, 19, 27, 0.82);
   padding: 5px 10px;
   border-radius: 6px;
 }
@@ -425,10 +430,11 @@ select:disabled {
   left: 12px;
   display: flex;
   gap: 6px;
-  background: rgba(10, 14, 20, 0.72);
+  background: rgba(14, 19, 27, 0.9);
   padding: 6px;
   border-radius: 6px;
-  border: 1px solid var(--line);
+  border: 1px solid #2c3a4d;
+  box-shadow: 0 4px 14px rgba(15, 22, 34, 0.28);
 }
 .hud-br {
   bottom: 12px;
@@ -437,8 +443,8 @@ select:disabled {
 }
 .hint {
   font-size: 12px;
-  color: var(--muted);
-  background: rgba(10, 14, 20, 0.6);
+  color: #c4cfdd;
+  background: rgba(14, 19, 27, 0.82);
   padding: 6px 10px;
   border-radius: 6px;
 }

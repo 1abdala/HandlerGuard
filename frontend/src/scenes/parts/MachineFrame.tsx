@@ -6,6 +6,7 @@ import { getLatestSnapshot } from '../../store/liveState'
 import { getAssets } from '../assets'
 import type { Builder } from '../build'
 import { ARM_BEAM_Y, DECK_Y, FRAME_X, FRAME_Z, type Layout, TOP_Y, toSceneX } from '../layout'
+import { sceneProbe } from '../sceneProbe'
 import { ContactShadow } from '../Studio'
 import { metalness } from '../quality'
 import { Static } from './Static'
@@ -121,6 +122,7 @@ function StackLight() {
     red.current.emissiveIntensity = fault ? 1.2 + blink : 0.04
     amber.current.emissiveIntensity = warn || snap.state === 'Recovering' ? 1.6 : 0.04
     green.current.emissiveIntensity = run ? 1.5 : 0.04
+    sceneProbe.signal = fault ? 'red' : warn || snap.state === 'Recovering' ? 'amber' : run ? 'green' : 'off'
   })
 
   const lens = (y: number, color: string, ref: React.Ref<THREE.MeshStandardMaterial>) => (
@@ -138,7 +140,7 @@ function StackLight() {
     </mesh>
   )
   return (
-    <group position={[X, TOP_Y + 0.02, -Z]}>
+    <group position={[X, TOP_Y + 0.02, -Z]} scale={1.4}>
       <mesh position={[0, 0.18, 0]} castShadow>
         <cylinderGeometry args={[0.03, 0.03, 0.36, 12]} />
         <meshStandardMaterial color="#9aa1a9" metalness={metalness(0.9)} roughness={0.35} />
@@ -173,13 +175,7 @@ export function MachineFrame({ layout }: { layout: Layout }) {
       <StackLight />
       <ContactShadow position={[0, DECK_Y + 0.006, 0]} size={[9.2, 3.5]} opacity={0.18} />
       {stations.map((s) => (
-        <Html
-          key={s.label}
-          position={[s.x, DECK_Y + 0.02, 1.22]}
-          center
-          distanceFactor={8}
-          style={{ pointerEvents: 'none' }}
-        >
+        <Html key={s.label} position={[s.x, DECK_Y + 0.02, 1.22]} center style={{ pointerEvents: 'none' }}>
           <div className="scene-label">{s.label}</div>
         </Html>
       ))}

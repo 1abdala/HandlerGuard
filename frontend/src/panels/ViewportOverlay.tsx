@@ -11,6 +11,12 @@ const PRESETS: Array<{ id: FocusTarget; label: string }> = [
   { id: 'SortGate', label: 'Gate & bins' },
 ]
 
+/** Share of tested devices that passed; '—' until the first device has been sorted. */
+export function yieldLabel(passed: number, failed: number): string {
+  const tested = passed + failed
+  return tested === 0 ? '—' : `${Math.round((passed / tested) * 100)}%`
+}
+
 /** HUD drawn on top of the 3D view: state, step, counters, legend, camera presets and the selected component. */
 export function ViewportOverlay() {
   const view = useMachineStore((s) => s.view)
@@ -55,6 +61,10 @@ export function ViewportOverlay() {
             <div>
               <b className="c-warn">{view.counters.dropped}</b>
               <span>dropped</span>
+            </div>
+            <div className="kpi-yield" title="Passed devices as a share of all tested devices">
+              <b data-testid="yield">{yieldLabel(view.counters.passed, view.counters.failed)}</b>
+              <span>yield</span>
             </div>
           </div>
         )}

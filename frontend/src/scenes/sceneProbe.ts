@@ -15,6 +15,8 @@ export interface SceneProbe {
   drawCalls: number
   triangles: number
   vacuumGlow: number
+  /** What the signal tower shows right now. */
+  signal: 'off' | 'green' | 'amber' | 'red'
   inspectBeam: boolean
   camera: [number, number, number]
   cameraTarget: [number, number, number]
@@ -32,6 +34,7 @@ export const sceneProbe: SceneProbe = {
   drawCalls: 0,
   triangles: 0,
   vacuumGlow: 0,
+  signal: 'off',
   inspectBeam: false,
   camera: [0, 0, 0],
   cameraTarget: [0, 0, 0],

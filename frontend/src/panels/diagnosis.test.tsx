@@ -31,6 +31,11 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+const withSession = (sessionId: number) => {
+  const base = makeInvestigation({ proposal: null })
+  return { ...base, report: base.report ? { ...base.report, sessionId } : null }
+}
+
 describe('DiagnosisPanel', () => {
   it('shows an empty state and a deterministic-mode indicator before any investigation', () => {
     render(<DiagnosisPanel />)
@@ -247,7 +252,7 @@ describe('Recovery approval', () => {
 
   it('shows execution failures and keeps previous decisions visible', () => {
     useAgentStore.setState({
-      investigation: null,
+      investigation: makeInvestigation({ proposal: null }),
       proposals: [
         makeProposal({ id: 9, status: 'Pending' }),
         makeProposal({
@@ -267,6 +272,34 @@ describe('Recovery approval', () => {
     expect(cards.map((c) => c.getAttribute('data-status'))).toEqual(['Pending', 'Failed', 'Rejected'])
     expect(screen.getByText(/Attempt 1: failed — Fault still present/)).toBeInTheDocument()
     expect(screen.getAllByTestId('approve-btn')).toHaveLength(1)
+  })
+
+  it('does not show decided proposals of earlier machine sessions as part of the current run', () => {
+    // Regression: proposals are stored across sessions and the list endpoint returns all of them. A second run once showed
+    // the previous run's "Recovered" card next to its own, so a count of recoveries was wrong.
+    useAgentStore.setState({
+      investigation: withSession(5),
+      proposals: [
+        makeProposal({ id: 12, sessionId: 5, status: 'Failed', decidedBy: 'alice' }),
+        makeProposal({ id: 4, sessionId: 2, status: 'Succeeded', decidedBy: 'bob' }),
+        makeProposal({ id: 3, sessionId: 2, status: 'Rejected', decidedBy: 'bob' }),
+      ],
+    })
+    render(<DiagnosisPanel />)
+
+    expect(screen.getAllByTestId('proposal-card').map((c) => c.getAttribute('data-status'))).toEqual([
+      'Failed',
+    ])
+  })
+
+  it('shows no decided proposals before the current session has had an investigation', () => {
+    useAgentStore.setState({
+      investigation: null,
+      proposals: [makeProposal({ id: 4, sessionId: 2, status: 'Succeeded' })],
+    })
+    render(<DiagnosisPanel />)
+
+    expect(screen.queryByTestId('proposal-card')).not.toBeInTheDocument()
   })
 
   it('applies recovery progress pushed over SignalR', () => {

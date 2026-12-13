@@ -53,6 +53,7 @@ Legend: `[x]` done and verified by a real run · `[~]` partly done · `[ ]` not 
 
 ## Phase 9 — Testing & evaluation
 - [x] Backend 276 xUnit, frontend 58 Vitest, 8 Playwright, all passing in `scripts/test-all.sh`
+- [x] 3D visual refresh (branch `review/3d-twin-visual-refresh`): rebuilt machine model, light studio, quality tiers, fitted overview camera; frontend 95 Vitest, 11 Playwright (3 new: every fault scenario in the 3D scene), see `docs/3D-TWIN.md`
 - [x] 71-scenario benchmark with recorded results (docs/evaluation); caveat: same-simulator scenarios
 
 ## Phase 10 — Final QA
