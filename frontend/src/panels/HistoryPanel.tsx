@@ -11,10 +11,13 @@ function FaultBlock({ fault }: { fault: FaultTrace }) {
     <section className="trace" data-testid="history-fault" data-status={fault.status}>
       <header className="proposal-head">
         <strong>{fault.scenario}</strong>
-        <span className={`chip ${fault.status === 'Resolved' ? 'chip-ok' : 'chip-warn'}`}>{fault.status}</span>
+        <span className={`chip ${fault.status === 'Resolved' ? 'chip-ok' : 'chip-warn'}`}>
+          {fault.status}
+        </span>
       </header>
       <p className="muted">
-        Injected {when(fault.injectedAt)} · faulted {when(fault.faultedAt)} · resolved {when(fault.resolvedAt)}
+        Injected {when(fault.injectedAt)} · faulted {when(fault.faultedAt)} · resolved{' '}
+        {when(fault.resolvedAt)}
         {fault.resolution ? ` (${fault.resolution})` : ''}
       </p>
       {fault.reports.map((r) => (
@@ -99,7 +102,8 @@ export function HistoryPanel() {
                 <b>Session {s.id}</b> · {when(s.startedAt)}
               </span>
               <span className="muted">
-                {s.endedAt ? `ended (${s.endReason})` : 'running'} · {s.processed} devices · {s.faultCount} fault
+                {s.endedAt ? `ended (${s.endReason})` : 'running'} · {s.processed} devices · {s.faultCount}{' '}
+                fault
                 {s.faultCount === 1 ? '' : 's'} · {s.reportCount} report{s.reportCount === 1 ? '' : 's'}
               </span>
             </button>
@@ -129,7 +133,9 @@ export function HistoryPanel() {
           <ul className="audit" data-testid="audit-list">
             {audit.map((a) => (
               <li key={a.id}>
-                <span className="muted">{new Date(a.timestamp).toLocaleTimeString([], { hour12: false })}</span>{' '}
+                <span className="muted">
+                  {new Date(a.timestamp).toLocaleTimeString([], { hour12: false })}
+                </span>{' '}
                 <b>{a.action}</b> <span className="muted">by {a.actor}</span>
                 {a.details ? <span className="muted"> — {a.details}</span> : null}
               </li>

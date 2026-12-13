@@ -26,7 +26,13 @@ const STATUS_TEXT: Record<string, string> = {
 }
 
 /** One proposed recovery: explanation, steps, risk and — while pending — the approve/reject controls. */
-export function ProposalCard({ proposal, compact = false }: { proposal: RecoveryProposal; compact?: boolean }) {
+export function ProposalCard({
+  proposal,
+  compact = false,
+}: {
+  proposal: RecoveryProposal
+  compact?: boolean
+}) {
   const upsert = useAgentStore((s) => s.upsertProposal)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

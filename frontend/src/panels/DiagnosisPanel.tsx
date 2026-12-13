@@ -53,7 +53,9 @@ export function DiagnosisPanel() {
         <span
           className={`chip ${status?.llmConfigured ? 'chip-ok' : ''}`}
           data-testid="agent-mode"
-          title={status?.model ? `Model ${status.model}` : 'No LLM configured: diagnosis uses deterministic rules'}
+          title={
+            status?.model ? `Model ${status.model}` : 'No LLM configured: diagnosis uses deterministic rules'
+          }
         >
           {status ? (status.llmConfigured ? 'LLM-assisted' : 'Deterministic') : '…'}
         </span>
@@ -92,7 +94,7 @@ export function DiagnosisPanel() {
         </p>
       )}
 
-      {investigation && investigation.steps.length > 0 && (
+      {investigation && (investigation.steps.length > 0 || running) && (
         <>
           <h3>Agent activity</h3>
           <AgentTimeline steps={investigation.steps} running={running} />
@@ -108,8 +110,8 @@ export function DiagnosisPanel() {
             <ProposalCard key={p.id} proposal={p} />
           ))}
           <p className="muted safe-note">
-            The agent can only propose. Nothing runs until you approve it; the backend re-validates the action against
-            its allowlist.
+            The agent can only propose. Nothing runs until you approve it; the backend re-validates the action
+            against its allowlist.
           </p>
         </>
       )}

@@ -104,8 +104,7 @@ export default function App({
               onClick={() => setTab('diagnosis')}
               data-testid="tab-diagnosis"
             >
-              Diagnosis{' '}
-              {pendingProposals > 0 && <span className="badge badge-warn">{pendingProposals}</span>}
+              Diagnosis {pendingProposals > 0 && <span className="badge badge-warn">{pendingProposals}</span>}
             </button>
             <button
               role="tab"

@@ -1,10 +1,5 @@
 import { create } from 'zustand'
-import type {
-  AgentStep,
-  DiagnosticsStatus,
-  Investigation,
-  RecoveryProposal,
-} from '../types/diagnostics'
+import type { AgentStep, DiagnosticsStatus, Investigation, RecoveryProposal } from '../types/diagnostics'
 
 interface AgentStore {
   status: DiagnosticsStatus | null

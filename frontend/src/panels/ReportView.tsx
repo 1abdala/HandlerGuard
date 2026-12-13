@@ -10,8 +10,13 @@ const VERDICT_LABEL: Record<string, string> = {
 }
 
 const verdictClass = (v: string) =>
-  v === 'FaultIdentified' ? 'chip-fault' : v === 'EarlyWarning' ? 'chip-warn' : v === 'NoFaultDetected' ? 'chip-ok' : ''
-
+  v === 'FaultIdentified'
+    ? 'chip-fault'
+    : v === 'EarlyWarning'
+      ? 'chip-warn'
+      : v === 'NoFaultDetected'
+        ? 'chip-ok'
+        : ''
 
 /** Diagnostic report: issue, root cause, confidence, supporting evidence, alarms and recommended actions. */
 export function ReportView({ stored }: { stored: StoredReport }) {
@@ -21,13 +26,22 @@ export function ReportView({ stored }: { stored: StoredReport }) {
   const other = r.evidence.filter((e) => e.supports !== 'supports')
 
   return (
-    <article className="report" data-testid="diagnostic-report" data-verdict={r.verdict} data-root-cause={r.rootCauseKey}>
+    <article
+      className="report"
+      data-testid="diagnostic-report"
+      data-verdict={r.verdict}
+      data-root-cause={r.rootCauseKey}
+    >
       <header className="report-head">
         <span className={`chip ${verdictClass(r.verdict)}`} data-testid="report-verdict">
           {VERDICT_LABEL[r.verdict] ?? r.verdict}
         </span>
         {r.affectedComponent && <span className="chip">{COMPONENT_LABEL[r.affectedComponent]}</span>}
-        <span className="muted report-src" title={stored.narrativeNote ?? undefined} data-testid="report-source">
+        <span
+          className="muted report-src"
+          title={stored.narrativeNote ?? undefined}
+          data-testid="report-source"
+        >
           {stored.mode === 'LlmAssisted' ? `LLM-assisted · ${stored.llmModel ?? ''}` : 'Deterministic rules'}
         </span>
       </header>
@@ -40,7 +54,10 @@ export function ReportView({ stored }: { stored: StoredReport }) {
         <dt>Confidence</dt>
         <dd>
           <span className="conf-bar" aria-hidden>
-            <span style={{ width: `${pct}%` }} className={`conf-fill conf-${r.confidenceLevel.toLowerCase()}`} />
+            <span
+              style={{ width: `${pct}%` }}
+              className={`conf-fill conf-${r.confidenceLevel.toLowerCase()}`}
+            />
           </span>{' '}
           <span data-testid="report-confidence">
             {pct}% ({r.confidenceLevel})
@@ -92,7 +109,11 @@ export function ReportView({ stored }: { stored: StoredReport }) {
           <h3>Relevant alarms</h3>
           <ul className="chips" data-testid="report-alarms">
             {r.relevantAlarms.map((a) => (
-              <li key={a.id} className={`chip chip-${a.severity === 'Fault' ? 'fault' : 'warn'}`} title={a.message}>
+              <li
+                key={a.id}
+                className={`chip chip-${a.severity === 'Fault' ? 'fault' : 'warn'}`}
+                title={a.message}
+              >
                 {a.code}
               </li>
             ))}

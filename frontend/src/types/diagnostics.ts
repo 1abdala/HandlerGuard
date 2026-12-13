@@ -2,11 +2,7 @@
 import type { AlarmSeverity, ComponentId } from './machine'
 
 export type DiagnosticVerdict =
-  | 'NoFaultDetected'
-  | 'EarlyWarning'
-  | 'FaultIdentified'
-  | 'Undetermined'
-  | 'InsufficientEvidence'
+  'NoFaultDetected' | 'EarlyWarning' | 'FaultIdentified' | 'Undetermined' | 'InsufficientEvidence'
 export type ConfidenceLevel = 'Low' | 'Medium' | 'High'
 
 export interface EvidenceItem {
@@ -103,14 +99,7 @@ export interface Investigation {
 }
 
 export type ProposalStatus =
-  | 'Pending'
-  | 'Approved'
-  | 'Executing'
-  | 'Succeeded'
-  | 'Failed'
-  | 'Rejected'
-  | 'Superseded'
-  | 'Expired'
+  'Pending' | 'Approved' | 'Executing' | 'Succeeded' | 'Failed' | 'Rejected' | 'Superseded' | 'Expired'
 
 export interface RecoveryExecution {
   attempt: number
