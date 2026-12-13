@@ -193,12 +193,14 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
         var attempt = proposal.Executions.Count + 1;
         var execution = new RecoveryExecutionRecord { Proposal = proposal, Attempt = attempt, StartedAt = now };
         db.Executions.Add(execution);
+        // The decision and its audit entry are one transaction: nobody can observe an Executing proposal without the
+        // matching "RecoveryApproved" row, and a cancelled request leaves neither behind.
+        StageAudit(db, op, "RecoveryApproved", proposalId, proposal.SessionId, action.ToString());
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
         // From here on the decision is recorded and the engine is about to act: a client disconnecting (ct) must not
-        // be able to leave a proposal "Executing" with no recovery running, or an approval without its audit entry.
+        // be able to leave a proposal "Executing" with no recovery running.
         var commit = CancellationToken.None;
-        await _audit.WriteAsync(op, "RecoveryApproved", "RecoveryProposal", proposalId.ToString(CultureInfo.InvariantCulture), proposal.SessionId, action.ToString(), commit).ConfigureAwait(false);
 
         try
         {
@@ -210,8 +212,8 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
             execution.CompletedAt = _time.GetUtcNow();
             execution.Success = false;
             execution.Result = ex.Message;
+            StageAudit(db, "system", "RecoveryStartFailed", proposalId, proposal.SessionId, ex.Message);
             await db.SaveChangesAsync(commit).ConfigureAwait(false);
-            await _audit.WriteAsync("system", "RecoveryStartFailed", "RecoveryProposal", proposalId.ToString(CultureInfo.InvariantCulture), proposal.SessionId, ex.Message, commit).ConfigureAwait(false);
             await NotifyAsync(proposalId, commit).ConfigureAwait(false);
             throw;
         }
@@ -223,6 +225,12 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
     public async Task<RecoveryProposalDto> RejectAsync(int proposalId, string? note, string? operatorName, CancellationToken ct = default)
     {
         var op = RequireOperator(operatorName);
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            // A rejection overrides the agent's recommendation, so the audit trail must say why.
+            throw new ValidationException("A rejection needs a note explaining why the proposal was declined.", "note_required");
+        }
+
         await _decisionGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -248,8 +256,8 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
         proposal.DecidedAt = _time.GetUtcNow();
         proposal.DecidedBy = op;
         proposal.DecisionNote = string.IsNullOrWhiteSpace(note) ? null : Truncate(note.Trim(), 500);
+        StageAudit(db, op, "RecoveryRejected", proposalId, proposal.SessionId, proposal.DecisionNote);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        await _audit.WriteAsync(op, "RecoveryRejected", "RecoveryProposal", proposalId.ToString(CultureInfo.InvariantCulture), proposal.SessionId, proposal.DecisionNote, ct).ConfigureAwait(false);
         await NotifyAsync(proposalId, ct).ConfigureAwait(false);
         return await GetAsync(proposalId, ct).ConfigureAwait(false);
     }
@@ -300,6 +308,22 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
         _ = snapshot;
     }
 
+    /// <summary>Adds an audit row to the caller's unit of work so it commits atomically with the state change it describes.</summary>
+    private void StageAudit(HandlerGuardDbContext db, string actor, string action, int proposalId, int? sessionId, string? details)
+    {
+        db.AuditLog.Add(new AuditLogRecord
+        {
+            Timestamp = _time.GetUtcNow(),
+            Actor = actor,
+            Action = action,
+            EntityType = "RecoveryProposal",
+            EntityId = proposalId.ToString(CultureInfo.InvariantCulture),
+            SessionId = sessionId,
+            Details = details,
+        });
+        _logger.LogInformation("AUDIT {Actor} {Action} RecoveryProposal {EntityId}", actor, action, proposalId);
+    }
+
     private async Task CompleteExecutionAsync(MachineEvent e, CancellationToken ct)
     {
         if (!int.TryParse(e.Code, out var proposalId))
@@ -342,8 +366,9 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
             }
         }
 
+        // Status change and audit row are saved together: a client that sees "Succeeded" can always find "RecoverySucceeded".
+        StageAudit(db, "system", success ? "RecoverySucceeded" : "RecoveryFailed", proposalId, proposal.SessionId, e.Message);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        await _audit.WriteAsync("system", success ? "RecoverySucceeded" : "RecoveryFailed", "RecoveryProposal", proposalId.ToString(CultureInfo.InvariantCulture), proposal.SessionId, e.Message, ct).ConfigureAwait(false);
         await NotifyAsync(proposalId, ct).ConfigureAwait(false);
         _logger.LogInformation("Recovery proposal {Id} finished: {Outcome}", proposalId, proposal.Status);
     }

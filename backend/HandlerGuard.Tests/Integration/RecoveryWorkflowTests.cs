@@ -70,6 +70,23 @@ public class RecoveryWorkflowTests : IDisposable
         Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "RecoveryRejected" && a.GetProperty("actor").GetString() == "alice");
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task A_rejection_without_a_note_is_refused_and_the_proposal_stays_pending(string? note)
+    {
+        await StartFast(_api);
+        await FaultMachine(_api, "AxisDrift");
+        var id = ProposalId(await Diagnose(_api));
+
+        var problem = await _api.PostAsync($"/api/recovery/proposals/{id}/reject", new { note, @operator = "alice" }, System.Net.HttpStatusCode.BadRequest);
+
+        Assert.Equal("note_required", problem.GetProperty("code").GetString());
+        var proposal = await _api.GetAsync($"/api/recovery/proposals/{id}");
+        Assert.Equal("Pending", proposal.GetProperty("status").GetString());
+    }
+
     [Fact]
     public async Task Approving_executes_the_recovery_in_the_simulator_and_the_machine_returns_to_normal()
     {

@@ -40,6 +40,19 @@ public sealed class SimulationBackgroundService : BackgroundService
     {
         using var timer = new PeriodicTimer(Interval);
         var last = Stopwatch.GetTimestamp();
+        try
+        {
+            await RunLoopAsync(timer, last, stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Normal shutdown: WaitForNextTickAsync throws instead of returning false when the token is cancelled, and an
+            // escaping cancellation is reported by the host as an unhandled background-service failure.
+        }
+    }
+
+    private async Task RunLoopAsync(PeriodicTimer timer, long last, CancellationToken stoppingToken)
+    {
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
             var now = Stopwatch.GetTimestamp();

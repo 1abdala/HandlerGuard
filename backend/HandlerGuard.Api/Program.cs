@@ -90,7 +90,18 @@ if (serveFrontend)
 await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();
 app.Logger.LogInformation("HandlerGuard API starting. Frontend served from backend: {Serve}", serveFrontend);
 
-await app.RunAsync();
+try
+{
+    await app.RunAsync();
+}
+catch (IOException ex) when (ex.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase)
+                              || ex.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.AddressAlreadyInUse })
+{
+    // A second copy (or any other program) already owns the port. Say so plainly instead of dying with an unhandled
+    // exception, a stack trace and a core dump (SIGABRT), which is what an unhandled bind failure produces.
+    app.Logger.LogCritical("Cannot start: the port is already in use. Stop the other HandlerGuard instance or set HANDLERGUARD_Urls to a free port.");
+    Environment.ExitCode = 98;
+}
 
 /// <summary>Marker so integration tests can use WebApplicationFactory&lt;Program&gt;.</summary>
 public partial class Program;

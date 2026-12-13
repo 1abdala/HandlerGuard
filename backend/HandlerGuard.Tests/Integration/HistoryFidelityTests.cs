@@ -121,6 +121,34 @@ public class HistoryFidelityTests : IDisposable
     }
 
     [Fact]
+    public async Task A_proposal_never_shows_a_final_status_before_its_audit_entry_exists()
+    {
+        // Regression: the status change and its audit row used to be two separate commits, so a client polling the proposal
+        // could see "Succeeded" while "RecoverySucceeded" was not yet in the audit trail (seen on the Windows CI runner).
+        await StartFast(_api);
+        await FaultMachine(_api, "VisionTimeout");
+        var id = ProposalId(await Diagnose(_api));
+        await _api.PostAsync($"/api/recovery/proposals/{id}/approve", new { action = "RestartVisionSystem", @operator = "eve" });
+
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (DateTime.UtcNow < deadline)
+        {
+            var status = (await _api.GetAsync($"/api/recovery/proposals/{id}")).GetProperty("status").GetString();
+            if (status is "Succeeded" or "Failed")
+            {
+                var audit = (await _api.GetAsync("/api/history/audit?limit=300")).EnumerateArray().Select(e => e.GetProperty("action").GetString()).ToList();
+                Assert.Contains("RecoveryApproved", audit);
+                Assert.Contains(status == "Succeeded" ? "RecoverySucceeded" : "RecoveryFailed", audit);
+                return;
+            }
+
+            await Task.Delay(2);
+        }
+
+        Assert.Fail("the recovery did not finish in time");
+    }
+
+    [Fact]
     public async Task Audit_entries_are_written_in_causal_order_with_increasing_ids_and_timestamps()
     {
         await StartFast(_api);
