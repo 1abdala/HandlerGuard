@@ -77,7 +77,7 @@ function Bin({
         <boxGeometry args={[0.76, 0.012, 0.03]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.35} roughness={0.5} />
       </mesh>
-      <Html position={[0, 0.0, dir * 0.55]} center style={{ pointerEvents: 'none' }}>
+      <Html position={[0, 0.0, dir * 0.55]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
         <div className="scene-label scene-label-bin" style={{ borderColor: color }}>
           {label}
         </div>

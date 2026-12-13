@@ -161,14 +161,14 @@ export function cameraPoseFor(
   if (id === 'GantryAxis') return { position: [0, 3.0, 6.5], target: [0, 1.5, 0] }
   if (id === 'PickArm') {
     const ax = toSceneX(armXmm)
-    return { position: [ax + 2.1, 1.7, 4.8], target: [ax, 0.75, 0] }
+    return { position: [ax + 2.1, 2.0, 4.8], target: [ax, 0.75, 0] }
   }
   const b = componentBounds(id, l)
   const [cx, cy, cz] = b.center
   // The sorting assemblies are small and sit at the right-hand end, so they get a slightly wider view.
   const wide = id === 'SortGate' || id === 'PassBin' || id === 'FailBin'
-  const [ox, oy, oz] = wide ? [2.0, 2.0, 4.4] : [1.1, 1.7, 2.9]
-  return { position: [cx + ox, cy + oy, cz + oz], target: [cx, cy + 0.15, wide ? 0.3 : cz] }
+  const [ox, oy, oz] = wide ? [-2.4, 3.0, 5.6] : [1.1, 1.7, 2.9]
+  return { position: [cx + ox, cy + oy, cz + oz], target: [cx, cy + 0.15, wide ? 0.1 : cz] }
 }
 
 export const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))

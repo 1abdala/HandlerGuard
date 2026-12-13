@@ -105,6 +105,37 @@ describe('scene coordinates', () => {
   })
 })
 
+describe('camera presets', () => {
+  const presets: Array<ComponentId | 'Overview'> = [
+    'InputTray',
+    'PickArm',
+    'PositioningStage',
+    'TestSocket',
+    'SortGate',
+    'PassBin',
+    'FailBin',
+  ]
+
+  it.each(presets)(
+    'the %s preset looks in from the open operator side, not through a post or an end guard',
+    (id) => {
+      const pose = cameraPoseFor(id, DEFAULT_LAYOUT, 480)
+      // in front of the light curtain, and between the corner posts so no frame post stands between camera and target
+      expect(pose.position[2]).toBeGreaterThan(FRAME_Z + 0.9)
+      expect(Math.abs(pose.position[0])).toBeLessThan(FRAME_X - 0.3)
+      // and looking down at the assembly rather than along the deck
+      expect(pose.position[1]).toBeGreaterThan(pose.target[1] + 1.0)
+    },
+  )
+
+  it('the gate preset frames the gate and both bins (target on the gate, wide enough to see both drawers)', () => {
+    const pose = cameraPoseFor('SortGate', DEFAULT_LAYOUT, 0)
+    expect(pose.target[0]).toBeCloseTo(toSceneX(DEFAULT_LAYOUT.gateX))
+    const dist = new THREE.Vector3(...pose.position).distanceTo(new THREE.Vector3(...pose.target))
+    expect(dist).toBeGreaterThan(4)
+  })
+})
+
 describe('default overview camera', () => {
   const frame = (pose: { position: number[]; target: number[] }, aspect: number) => {
     const cam = new THREE.PerspectiveCamera(CAMERA_FOV, aspect, 0.1, 120)

@@ -165,22 +165,28 @@ function create(): Assets {
   for (const [key, s] of Object.entries(SPECS) as Array<[keyof typeof SPECS, Spec]>) {
     materials.set(
       key,
-      new THREE.MeshStandardMaterial({
-        color: s.color,
-        metalness: lite ? Math.min(s.metalness, 0.22) : s.metalness,
-        roughness: lite ? Math.max(s.roughness, 0.5) : s.roughness,
-        envMapIntensity: s.envMapIntensity ?? 1,
-      }),
+      lite
+        ? // Diffuse-only shading is several times cheaper than PBR on a software rasteriser.
+          new THREE.MeshLambertMaterial({ color: s.color })
+        : new THREE.MeshStandardMaterial({
+            color: s.color,
+            metalness: s.metalness,
+            roughness: s.roughness,
+            envMapIntensity: s.envMapIntensity ?? 1,
+          }),
     )
   }
   const hazard = hazardTexture(textures)
-  materials.set('hazard', new THREE.MeshStandardMaterial({ map: hazard, roughness: 0.55, metalness: 0.05 }))
+  materials.set(
+    'hazard',
+    lite
+      ? new THREE.MeshLambertMaterial({ map: hazard })
+      : new THREE.MeshStandardMaterial({ map: hazard, roughness: 0.55, metalness: 0.05 }),
+  )
   materials.set(
     'glass',
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshLambertMaterial({
       color: '#d8ecf7',
-      roughness: 0.05,
-      metalness: 0,
       transparent: true,
       opacity: 0.16,
       depthWrite: false,
@@ -189,10 +195,8 @@ function create(): Assets {
   )
   materials.set(
     'mesh',
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: '#0d0e10',
-      roughness: 0.7,
-      metalness: 0.3,
       alphaMap: meshTexture(textures),
       transparent: true,
       side: THREE.DoubleSide,

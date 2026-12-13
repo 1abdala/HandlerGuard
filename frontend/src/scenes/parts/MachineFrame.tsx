@@ -175,7 +175,13 @@ export function MachineFrame({ layout }: { layout: Layout }) {
       <StackLight />
       <ContactShadow position={[0, DECK_Y + 0.006, 0]} size={[9.2, 3.5]} opacity={0.18} />
       {stations.map((s) => (
-        <Html key={s.label} position={[s.x, DECK_Y + 0.02, 1.22]} center style={{ pointerEvents: 'none' }}>
+        <Html
+          key={s.label}
+          position={[s.x, DECK_Y + 0.02, 1.22]}
+          center
+          zIndexRange={[20, 0]}
+          style={{ pointerEvents: 'none' }}
+        >
           <div className="scene-label">{s.label}</div>
         </Html>
       ))}

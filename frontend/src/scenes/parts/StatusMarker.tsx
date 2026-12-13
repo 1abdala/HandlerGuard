@@ -35,41 +35,51 @@ export function StatusMarker({ id, bounds, tag = true, lamp }: Props) {
   const selected = useMachineStore((s) => s.selected === id)
 
   const { center, size } = bounds
-  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(...size)), [size])
-  const selEdges = useMemo(
-    () => new THREE.EdgesGeometry(new THREE.BoxGeometry(size[0] + 0.08, size[1] + 0.08, size[2] + 0.08)),
-    [size],
-  )
+  // Highlights live on the deck as a soft footprint under the assembly (like a floor marking), not as a wireframe box
+  // around it: a box reads as a debugging aid, a footprint reads as part of the machine.
+  const base = -size[1] / 2 + 0.012
+  const outline = useMemo(() => {
+    const g = new THREE.PlaneGeometry(size[0], size[2])
+    const e = new THREE.EdgesGeometry(g)
+    g.dispose()
+    return e
+  }, [size])
   const fill = useRef<THREE.MeshBasicMaterial>(null)
   const line = useRef<THREE.LineBasicMaterial>(null)
 
   useFrame(({ clock }) => {
     if (status === 'Normal') return
-    const rate = status === 'Fault' ? 5 : 2.2
+    const rate = status === 'Fault' ? 4 : 2
     const pulse = 0.5 + 0.5 * Math.sin(clock.elapsedTime * rate)
-    if (fill.current) fill.current.opacity = status === 'Fault' ? 0.05 + 0.1 * pulse : 0.03 + 0.05 * pulse
-    if (line.current) line.current.opacity = 0.65 + 0.35 * pulse
+    if (fill.current) fill.current.opacity = status === 'Fault' ? 0.16 + 0.14 * pulse : 0.1 + 0.08 * pulse
+    if (line.current) line.current.opacity = 0.6 + 0.4 * pulse
   })
 
   const color = STATUS_COLOR[status]
   const lampPos: V3 = lamp ?? [size[0] / 2 - 0.14, -size[1] / 2 + 0.16, size[2] / 2 + 0.012]
   return (
     <group position={center} userData={{ componentId: id, status }}>
-      {status !== 'Normal' && (
-        <>
+      {(status !== 'Normal' || selected) && (
+        <group position={[0, base, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <mesh renderOrder={5} raycast={() => null}>
-            <boxGeometry args={size} />
-            <meshBasicMaterial ref={fill} color={color} transparent opacity={0.1} depthWrite={false} />
+            <planeGeometry args={[size[0], size[2]]} />
+            <meshBasicMaterial
+              ref={fill}
+              color={status !== 'Normal' ? color : '#3b82f6'}
+              transparent
+              opacity={status !== 'Normal' ? 0.2 : 0.1}
+              depthWrite={false}
+            />
           </mesh>
-          <lineSegments geometry={edges} renderOrder={6} raycast={() => null}>
-            <lineBasicMaterial ref={line} color={color} transparent />
+          <lineSegments geometry={outline} renderOrder={6} raycast={() => null}>
+            <lineBasicMaterial
+              ref={line}
+              color={status !== 'Normal' ? color : '#3b82f6'}
+              transparent
+              opacity={status !== 'Normal' ? 1 : 0.7}
+            />
           </lineSegments>
-        </>
-      )}
-      {selected && (
-        <lineSegments geometry={selEdges} renderOrder={7} raycast={() => null}>
-          <lineBasicMaterial color="#1f7ae0" />
-        </lineSegments>
+        </group>
       )}
       {/* Indicator lamp bolted to the assembly. */}
       <group position={lampPos}>
