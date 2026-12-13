@@ -1,0 +1,24 @@
+# .NET
+bin/
+obj/
+*.user
+*.db
+*.db-shm
+*.db-wal
+TestResults/
+.vs/
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+# Local config / secrets
+.env
+.env.local
+*.local
+# Runtime data
+data/
+logs/
+.run/
