@@ -52,8 +52,6 @@ try {
 
     $csrf = StatusOf { Invoke-WebRequest -Uri "$base/api/simulation/reset" -Method Post -Headers @{ Origin = 'http://evil.example' } -UseBasicParsing }
     Check 'cross-origin state change refused (403)' ($csrf -eq 403) "got $csrf"
-    $host403 = StatusOf { Invoke-WebRequest -Uri "$base/api/health" -Headers @{ Host = 'evil.example' } -UseBasicParsing }
-    Write-Host "  info  foreign Host header answered $host403 (400 expected; some PowerShell versions cannot override Host)"
 
     Api 'Post' '/api/simulation/reset' | Out-Null
     Api 'Post' '/api/simulation/speed' @{ multiplier = 8 } | Out-Null
