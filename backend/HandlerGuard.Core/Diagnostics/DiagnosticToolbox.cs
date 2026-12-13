@@ -27,6 +27,14 @@ public sealed class DiagnosticToolbox
 {
     private const int MaxPoints = 15;
 
+    /// <summary>Upper bound on recorded tool calls per toolbox (one investigation). A looping or abusive model cannot flood the timeline, the database or the event stream.</summary>
+    public const int MaxToolCalls = 80;
+
+    // Set while the toolbox re-runs its own analysis to check a proposal: those internal reads are not tool calls the
+    // agent made and must not appear in the visible timeline. Thread-static because the check is synchronous.
+    [ThreadStatic]
+    private static bool _silent;
+
     private readonly IDiagnosticDataSource _data;
     private readonly IRecoveryProposer? _proposer;
     private readonly TimeProvider _time;
@@ -47,6 +55,12 @@ public sealed class DiagnosticToolbox
 
     /// <summary>Id of the persisted report a proposal made through this toolbox should be linked to.</summary>
     public string? ReportId { get; set; }
+
+    /// <summary>
+    /// When false, <see cref="ProposeRecoveryAsync"/> is refused. The agent closes proposals while an LLM is writing its
+    /// explanation: the application creates the one proposal itself, linked to the saved report, afterwards.
+    /// </summary>
+    public bool ProposalsEnabled { get; set; } = true;
 
     public IReadOnlyList<ToolCallRecord> Calls
     {
@@ -154,6 +168,7 @@ public sealed class DiagnosticToolbox
         var args = Args(("action", action), ("reason", reason));
         try
         {
+            EnforceBudget("ProposeRecovery");
             if (!RecoveryPolicy.TryParseAction(action, out var parsed))
             {
                 throw new ValidationException($"'{action}' is not an allowlisted recovery action. Allowed: {string.Join(", ", RecoveryPolicy.Allowlist.Select(a => a.Action))}.", "action_not_allowed");
@@ -164,7 +179,22 @@ public sealed class DiagnosticToolbox
                 throw new ConflictException("Recovery proposals are not available in this context.", "proposer_unavailable");
             }
 
-            var result = await _proposer.ProposeAsync(new ProposeRecoveryRequest(parsed, reason, ProposedBy, ReportId), ct).ConfigureAwait(false);
+            if (!ProposalsEnabled)
+            {
+                throw new ConflictException("Proposals are closed while the explanation is being written; the application creates the proposal from the saved report.", "proposals_closed");
+            }
+
+            // The deterministic diagnosis, not the caller, decides what may be proposed and why. The caller's reason is
+            // kept in the tool-call log only: it is never shown to the operator as the justification for a recovery.
+            var authoritative = CurrentRecommendation();
+            if (authoritative.Verdict != DiagnosticVerdict.FaultIdentified || authoritative.RecommendedRecovery != parsed)
+            {
+                var recommended = authoritative.Verdict == DiagnosticVerdict.FaultIdentified && authoritative.RecommendedRecovery is { } r ? FaultCatalog.GetAction(r).DisplayName : "none";
+                throw new ConflictException($"The deterministic diagnosis ({authoritative.Verdict}) does not recommend '{FaultCatalog.GetAction(parsed).DisplayName}'; recommended action: {recommended}. Only the recommended action can be proposed.", "not_recommended");
+            }
+
+            var canonicalReason = $"{authoritative.SuspectedRootCause} Confidence {authoritative.Confidence.ToString("0.00", CultureInfo.InvariantCulture)}.";
+            var result = await _proposer.ProposeAsync(new ProposeRecoveryRequest(parsed, canonicalReason, ProposedBy, ReportId), ct).ConfigureAwait(false);
             Record("ProposeRecovery", args, $"{(result.Created ? "pending proposal created" : "not created")}: {result.Message}", true, null, sw, result);
             return result;
         }
@@ -172,6 +202,20 @@ public sealed class DiagnosticToolbox
         {
             Record("ProposeRecovery", args, ex.Message, false, ex.Message, sw, null);
             throw;
+        }
+    }
+
+    private DiagnosticReport CurrentRecommendation()
+    {
+        var wasSilent = _silent;
+        _silent = true;
+        try
+        {
+            return DiagnosticRuleEngine.Analyze(CollectEvidence(), _data.Options, _time.GetUtcNow());
+        }
+        finally
+        {
+            _silent = wasSilent;
         }
     }
 
@@ -405,6 +449,7 @@ public sealed class DiagnosticToolbox
 
     private T Run<T>(string name, string args, Func<T> body, Func<T, string> summarize)
     {
+        EnforceBudget(name);
         var sw = Stopwatch.StartNew();
         try
         {
@@ -419,8 +464,27 @@ public sealed class DiagnosticToolbox
         }
     }
 
+    private void EnforceBudget(string name)
+    {
+        int count;
+        lock (_lock)
+        {
+            count = _calls.Count;
+        }
+
+        if (!_silent && count >= MaxToolCalls)
+        {
+            throw new ConflictException($"Tool budget of {MaxToolCalls} calls per investigation is used up; '{name}' was not run.", "tool_budget_exceeded");
+        }
+    }
+
     private void Record(string name, string args, string summary, bool ok, string? error, Stopwatch sw, object? result)
     {
+        if (_silent)
+        {
+            return;
+        }
+
         ToolCallRecord record;
         lock (_lock)
         {

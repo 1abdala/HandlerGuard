@@ -133,7 +133,9 @@ public sealed class DiagnosticAgent
             if (_narrator.IsConfigured)
             {
                 await StepAsync(run, "llm", "Asking the language model to explain the findings", $"Model {_narrator.Model}; it may call the read-only tools to verify details.", "running", ct).ConfigureAwait(false);
+                toolbox.ProposalsEnabled = false; // the model may explain; it may not create proposals
                 var narration = await _narrator.NarrateAsync(report, toolbox, ct).ConfigureAwait(false);
+                toolbox.ProposalsEnabled = true;
                 if (narration.Text is null)
                 {
                     note = $"LLM unavailable: {narration.Error}";

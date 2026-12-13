@@ -26,6 +26,9 @@ public sealed record NarrativeValidation(bool IsAccepted, IReadOnlyList<string> 
 /// </summary>
 public static partial class NarrativeValidator
 {
+    /// <summary>The prompt asks for 3-5 short sentences; anything this long is not an operator summary.</summary>
+    public const int MaxLength = 1500;
+
     private static readonly string[] CheckedUnits = ["kPa", "µm", "ms", "°C"];
 
     private static readonly Dictionary<RecoveryAction, string[]> ActionPhrases = new()
@@ -57,6 +60,16 @@ public static partial class NarrativeValidator
     public static NarrativeValidation Validate(string text, DiagnosticReport report, IEnumerable<ToolCallRecord> calls)
     {
         var violations = new List<string>();
+        if (text.Length > MaxLength)
+        {
+            violations.Add($"text is {text.Length} characters long (limit {MaxLength})");
+        }
+
+        if (text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))
+        {
+            violations.Add("contains control characters");
+        }
+
         var callList = calls.Where(c => c.Result is not null && c.Success).ToList();
 
         // 1. numbers and alarm codes exist somewhere in the evidence

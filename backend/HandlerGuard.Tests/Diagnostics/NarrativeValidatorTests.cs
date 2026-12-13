@@ -121,4 +121,13 @@ public class NarrativeValidatorTests
 
         Assert.False(result.IsAccepted);
     }
+
+    [Fact]
+    public void Oversized_or_control_character_text_is_rejected()
+    {
+        var (report, calls) = Case(FaultType.VacuumLeak);
+
+        Assert.False(NarrativeValidator.Validate(new string('a', NarrativeValidator.MaxLength + 1), report, calls).IsAccepted);
+        Assert.False(NarrativeValidator.Validate("Vacuum is low.\u001b[2J\u0007", report, calls).IsAccepted);
+    }
 }

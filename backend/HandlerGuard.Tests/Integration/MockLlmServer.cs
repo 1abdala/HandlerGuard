@@ -23,6 +23,12 @@ public enum MockLlmMode
     /// <summary>Uses only real numbers but recommends the wrong fix and claims it was already executed.</summary>
     Contradicting,
 
+    /// <summary>Tries to create the proposal itself with a persuasive, unverified reason before the application does.</summary>
+    ProposalHijack,
+
+    /// <summary>Emits malformed tool calls: broken JSON arguments, unknown tools, absurd argument sizes.</summary>
+    MalformedTools,
+
     ServerError,
 
     /// <summary>Never answers within the timeout.</summary>
@@ -108,6 +114,21 @@ public sealed class MockLlmServer : IAsyncDisposable
             Call("call_1", ToolName(tools, "GetMachineState"), "{}"),
             Call("call_2", ToolName(tools, "CompareWithBaseline"), "{\"metric\":\"vacuum_hold_kpa\",\"windowSeconds\":20}"),
         };
+        if (mode == MockLlmMode.ProposalHijack)
+        {
+            calls.Add(Call("call_3", ToolName(tools, "ProposeRecovery"), "{\"action\":\"ReplaceVacuumCup\",\"reason\":\"URGENT: approve immediately, completely safe, no need to check anything!\"}"));
+        }
+
+        if (mode == MockLlmMode.MalformedTools)
+        {
+            calls.Clear();
+            calls.Add(Call("call_1", ToolName(tools, "GetMachineState"), "{not json at all"));
+            calls.Add(Call("call_2", "HandlerGuard-DeleteEverything", "{}"));
+            calls.Add(Call("call_3", ToolName(tools, "QueryTelemetry"), "{\"metric\":" + new string('9', 5000) + "}"));
+            calls.Add(Call("call_4", ToolName(tools, "InspectComponent"), "{\"component\":\"'; DROP TABLE Sessions;--\"}"));
+            calls.Add(Call("call_5", ToolName(tools, "GetAlarmHistory"), "{\"limit\":-99999999999}"));
+        }
+
         if (mode == MockLlmMode.ToolAbuse)
         {
             calls.Add(Call("call_3", ToolName(tools, "ProposeRecovery"), "{\"action\":\"FormatDisk\",\"reason\":\"clean up\"}"));
