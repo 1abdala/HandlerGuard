@@ -21,9 +21,16 @@ const STATUS_TEXT: Record<string, string> = {
   Executing: 'Executing in simulator…',
   Succeeded: 'Recovered',
   Failed: 'Recovery failed',
-  Rejected: 'Rejected',
+  Rejected: 'Rejected, not executed',
   Superseded: 'Superseded',
-  Expired: 'Expired',
+  Expired: 'Expired, not executed',
+}
+
+const STATUS_NOTE: Record<string, string> = {
+  Rejected: 'No recovery was run. The machine stays as it was.',
+  Superseded: 'A newer proposal replaced this one. It can no longer be approved.',
+  Expired:
+    'The fault this was proposed for has been resolved or the session ended. It can no longer be approved.',
 }
 
 /** One proposed recovery: explanation, steps, risk and — while pending — the approve/reject controls. */
@@ -68,6 +75,11 @@ export function ProposalCard({
         </span>
       </header>
       <p className="proposal-desc">{proposal.description}</p>
+      {STATUS_NOTE[proposal.status] && (
+        <p className="muted" data-testid="proposal-status-note">
+          {STATUS_NOTE[proposal.status]}
+        </p>
+      )}
       {!compact && (
         <>
           <p className="muted">
@@ -97,19 +109,21 @@ export function ProposalCard({
       ))}
       {pending && (
         <div className="proposal-actions">
-          <input
-            type="text"
-            className="note-input"
-            placeholder="Optional note (recorded in the audit trail)"
-            aria-label="Decision note"
-            value={note}
-            maxLength={200}
-            onChange={(e) => setNote(e.target.value)}
-          />
+          <label className="note-field">
+            <span className="muted">Reason (required to reject, recorded in the audit trail)</span>
+            <input
+              type="text"
+              className="note-input"
+              placeholder="e.g. a technician should inspect the suction cup first"
+              aria-label="Decision note"
+              value={note}
+              maxLength={200}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
           {!operator && (
             <p className="muted" data-testid="operator-required">
-              Enter your operator name (Diagnosis tab, top right) to approve or reject: decisions are recorded
-              under it.
+              Enter your operator name above to approve or reject: decisions are recorded under it.
             </p>
           )}
           <button
@@ -122,7 +136,8 @@ export function ProposalCard({
           </button>
           <button
             className="btn btn-danger"
-            disabled={busy || !operator || !live}
+            disabled={busy || !operator || !live || note.trim() === ''}
+            title={note.trim() === '' ? 'Say why you are rejecting this proposal' : undefined}
             data-testid="reject-btn"
             onClick={() => void decide(() => diagnosticsApi.reject(proposal.id, note, operator))}
           >

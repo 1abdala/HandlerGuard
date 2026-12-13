@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONFIG, makeAlarm, makeSample, makeSnapshot, withComponentStatus } from '../test/fixtures'
 import { useAppStore } from '../store/appStore'
 import { useMachineStore } from '../store/machineStore'
-import { AlarmPanel } from './AlarmPanel'
+import { AlarmPanel, prioritise } from './AlarmPanel'
 import { ComponentInspector } from './ComponentInspector'
 import { OperatorBar } from './OperatorBar'
 import { TelemetryPanel } from './TelemetryPanel'
@@ -281,5 +281,79 @@ describe('yield KPI', () => {
     expect(yieldLabel(0, 0)).toBe('—')
     expect(yieldLabel(3, 1)).toBe('75%')
     expect(yieldLabel(0, 4)).toBe('0%')
+  })
+})
+
+describe('Alarm monitoring', () => {
+  it('lists faults before warnings and labels each alarm Active or Cleared', () => {
+    const warn = makeAlarm({ id: 3, code: 'VAC_LOW', severity: 'Warning', raisedAt: '2026-01-01T08:00:09Z' })
+    const fault = makeAlarm({ id: 4, code: 'VAC_LEAK', severity: 'Fault', raisedAt: '2026-01-01T08:00:01Z' })
+    const old = makeAlarm({
+      id: 1,
+      code: 'PICK_FAIL',
+      active: false,
+      clearedAt: '2026-01-01T08:00:30Z',
+      clearReason: 'recovered',
+    })
+    useMachineStore.setState({
+      view: makeSnapshot({ activeAlarms: [warn, fault] }),
+      alarmHistory: [old, warn, fault],
+    })
+    render(<AlarmPanel />)
+
+    const rows = screen.getAllByTestId('alarm-row')
+    expect(rows.map((r) => r.getAttribute('data-code'))).toEqual(['VAC_LEAK', 'VAC_LOW', 'PICK_FAIL'])
+    expect(within(rows[0]).getByTestId('alarm-state')).toHaveTextContent('Active')
+    expect(within(rows[2]).getByTestId('alarm-state')).toHaveTextContent('Cleared')
+    expect(screen.getByTestId('alarm-summary')).toHaveTextContent('1 fault · 1 warning')
+  })
+
+  it('prioritise never mutates its input and keeps newest first within a severity', () => {
+    const a = makeAlarm({ id: 1, severity: 'Warning', raisedAt: '2026-01-01T08:00:01Z' })
+    const b = makeAlarm({ id: 2, severity: 'Warning', raisedAt: '2026-01-01T08:00:05Z' })
+    const input = [a, b]
+    expect(prioritise(input).map((x) => x.id)).toEqual([2, 1])
+    expect(input.map((x) => x.id)).toEqual([1, 2])
+  })
+})
+
+describe('Station health', () => {
+  it('shows the worst status of each station from the snapshot and focuses the failing component on click', async () => {
+    const { StationHealth } = await import('./StationHealth')
+    useMachineStore.setState({
+      view: withComponentStatus(makeSnapshot({}), 'PickArm', 'Fault', 'Vacuum leak'),
+    })
+    render(<StationHealth />)
+
+    expect(screen.getAllByRole('button')).toHaveLength(5)
+    expect(screen.getByTestId('station-pick')).toHaveAttribute('data-status', 'Fault')
+    expect(screen.getByTestId('station-tray')).toHaveAttribute('data-status', 'Normal')
+    expect(screen.getByTestId('station-socket')).toHaveAttribute('data-status', 'Normal')
+
+    await userEvent.click(screen.getByTestId('station-pick'))
+    expect(useMachineStore.getState().focus.target).toBe('PickArm')
+  })
+
+  it('rolls several components into one station and picks the worst', async () => {
+    const { STATIONS, stationStatus } = await import('./StationHealth')
+    const sort = STATIONS.find((s) => s.key === 'sort')!
+    const r = stationStatus(sort, [
+      { id: 'SortGate', status: 'Warning', detail: 'slow' },
+      { id: 'PassBin', status: 'Fault', detail: 'full' },
+      { id: 'FailBin', status: 'Normal', detail: null },
+    ])
+    expect(r).toEqual({ status: 'Fault', worst: 'PassBin', detail: 'full' })
+  })
+})
+
+describe('Telemetry charts without data', () => {
+  it('explain why they are empty instead of showing a blank graph, and keep their unit case', () => {
+    useMachineStore.setState({ view: makeSnapshot({ mode: 'Stopped' }), telemetry: [], config: CONFIG })
+    render(<TelemetryPanel />)
+
+    expect(screen.getByTestId('chart-empty-positioning')).toHaveTextContent(
+      'Start the simulation to collect telemetry.',
+    )
+    expect(screen.getAllByText('µm').length).toBeGreaterThan(0) // not shouted as "MM"
   })
 })

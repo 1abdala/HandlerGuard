@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { type MetricDef } from './metrics'
 import type { MachineConfig, TelemetrySample } from '../types/machine'
@@ -11,10 +12,30 @@ interface Props {
   config: MachineConfig | null
   width?: number
   height?: number
+  /** Shown over the chart while there is nothing to plot, so an empty chart is never unexplained. */
+  emptyMessage?: string
+}
+
+/** Width of an element, tracked with a ResizeObserver; `fallback` where one is unavailable (tests, old browsers). */
+function useWidth(fallback: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(fallback)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([entry]) => {
+      const next = Math.floor(entry.contentRect.width)
+      if (next > 80) setW(next)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, w] as const
 }
 
 /** Rolling line chart of one metric, fed from real backend telemetry samples. */
-export function TelemetryChart({ metric, samples, config, width = 390, height = 92 }: Props) {
+export function TelemetryChart({ metric, samples, config, width = 390, height = 92, emptyMessage }: Props) {
+  const [ref, measured] = useWidth(width)
   const data = samples.map((s) => ({ t: s.simTime, v: metric.value(s) }))
   const lines = config && metric.lines ? metric.lines(config) : []
   const values = data.map((d) => d.v).filter((v): v is number => v !== null)
@@ -28,12 +49,24 @@ export function TelemetryChart({ metric, samples, config, width = 390, height = 
 
   return (
     <div
+      ref={ref}
       className="chart"
       data-testid={`chart-${metric.key}`}
       role="img"
       aria-label={`${metric.label} trend`}
+      data-empty={values.length === 0}
     >
-      <LineChart width={width} height={height} data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+      {values.length === 0 && emptyMessage && (
+        <p className="chart-empty" data-testid={`chart-empty-${metric.key}`}>
+          {emptyMessage}
+        </p>
+      )}
+      <LineChart
+        width={measured}
+        height={height}
+        data={data}
+        margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
+      >
         <CartesianGrid stroke="#1d2a3b" strokeDasharray="3 4" />
         <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} hide />
         <YAxis

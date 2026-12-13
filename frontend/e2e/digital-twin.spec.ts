@@ -75,7 +75,7 @@ test.describe('3D digital twin follows the simulator', () => {
   test('camera focus presets fly to the component and show its inspector', async ({ page }) => {
     await openApp(page)
     const before = await scene(page)
-    await page.getByRole('button', { name: 'Socket' }).click()
+    await page.getByTestId('hud').getByRole('button', { name: 'Socket', exact: true }).click()
     await page.waitForFunction(
       () => {
         const sc = (
@@ -91,7 +91,7 @@ test.describe('3D digital twin follows the simulator', () => {
     await expect(page.getByTestId('component-inspector')).toHaveAttribute('data-component', 'TestSocket')
     await page.screenshot({ path: `${SHOTS}/focus-socket.png` })
 
-    await page.getByRole('button', { name: 'Overview' }).click()
+    await page.getByTestId('hud').getByRole('button', { name: 'Overview', exact: true }).click()
     await page.waitForFunction(
       () => {
         const sc = (

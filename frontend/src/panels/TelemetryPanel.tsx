@@ -3,6 +3,7 @@ import { TelemetryChart } from '../components/TelemetryChart'
 import { METRICS, formatValue } from '../components/metrics'
 import { STATUS_COLOR } from '../scenes/layout'
 import { useMachineStore } from '../store/machineStore'
+import { StationHealth } from './StationHealth'
 import type { TelemetrySample } from '../types/machine'
 
 function latestWhere(
@@ -40,8 +41,18 @@ export function TelemetryPanel() {
   }
 
   const t = view.telemetry
+  const stopped = view.mode === 'Stopped'
+  const emptyMessage = (key: string): string =>
+    stopped && samples.length === 0
+      ? 'Start the simulation to collect telemetry.'
+      : key === 'vacuum'
+        ? 'No stable hold reading yet. Vacuum is only measured while the nozzle holds a device.'
+        : key === 'cycle'
+          ? 'Waiting for the first completed cycle.'
+          : 'No samples yet.'
   return (
     <div className="telemetry-panel" data-testid="telemetry-panel">
+      <StationHealth />
       <div className="kpi-grid">
         {tiles.map(({ m, value, status }) => (
           <div
@@ -93,7 +104,7 @@ export function TelemetryPanel() {
               <span>{m.label}</span>
               <small>{m.unit}</small>
             </header>
-            <TelemetryChart metric={m} samples={samples} config={config} />
+            <TelemetryChart metric={m} samples={samples} config={config} emptyMessage={emptyMessage(m.key)} />
           </section>
         ))}
       </div>

@@ -18,8 +18,11 @@ function AlarmRow({ alarm }: { alarm: AlarmInfo }) {
     >
       <span className="alarm-sev">{alarm.severity}</span>
       <span className="alarm-code">{alarm.code}</span>
-      <span className="alarm-time">{formatTime(alarm.raisedAt)}</span>
+      <span className={`alarm-state ${alarm.active ? 'alarm-state-active' : ''}`} data-testid="alarm-state">
+        {alarm.active ? 'Active' : 'Cleared'}
+      </span>
       <span className="alarm-comp">{COMPONENT_LABEL[alarm.component]}</span>
+      <span className="alarm-time">raised {formatTime(alarm.raisedAt)}</span>
       <span className="alarm-msg">{alarm.message}</span>
       {!alarm.active && (
         <span className="alarm-cleared">
@@ -30,10 +33,20 @@ function AlarmRow({ alarm }: { alarm: AlarmInfo }) {
   )
 }
 
+/** Faults before warnings, newest first within a severity. */
+export function prioritise(alarms: AlarmInfo[]): AlarmInfo[] {
+  const rank = (a: AlarmInfo) => (a.severity === 'Fault' ? 0 : 1)
+  return alarms
+    .slice()
+    .sort((a, b) => rank(a) - rank(b) || new Date(b.raisedAt).getTime() - new Date(a.raisedAt).getTime())
+}
+
 export function AlarmPanel() {
   const view = useMachineStore((s) => s.view)
   const history = useMachineStore((s) => s.alarmHistory)
-  const active = view?.activeAlarms ?? []
+  const active = useMemo(() => prioritise(view?.activeAlarms ?? []), [view?.activeAlarms])
+  const faults = active.filter((a) => a.severity === 'Fault').length
+  const warnings = active.length - faults
   const past = useMemo(
     () =>
       history
@@ -51,6 +64,18 @@ export function AlarmPanel() {
           {active.length}
         </span>
       </h3>
+      {active.length > 0 && (
+        <p className="alarm-summary" data-testid="alarm-summary">
+          {faults > 0 && (
+            <b className="alarm-summary-fault">{faults === 1 ? '1 fault' : `${faults} faults`}</b>
+          )}
+          {faults > 0 && warnings > 0 && ' · '}
+          {warnings > 0 && (
+            <b className="alarm-summary-warn">{warnings === 1 ? '1 warning' : `${warnings} warnings`}</b>
+          )}
+          <span className="muted"> · faults first</span>
+        </p>
+      )}
       {active.length === 0 ? (
         <p className="empty" data-testid="no-active-alarms">
           No active alarms. All monitored values are within limits.

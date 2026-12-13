@@ -61,6 +61,12 @@ export function DiagnosisPanel() {
     }
   }
 
+  const report = investigation?.report ?? null
+  const recommended = report?.report.recommendedActions ?? []
+  const executed = shown.filter((p) => p.status !== 'Pending')
+  const awaiting = shown.filter((p) => p.status === 'Pending')
+  const history = [...executed, ...decided]
+
   return (
     <div className="diagnosis" data-testid="diagnosis-panel">
       <div className="diag-bar">
@@ -82,18 +88,7 @@ export function DiagnosisPanel() {
         >
           {status ? (status.llmConfigured ? 'LLM-assisted' : 'Deterministic') : '…'}
         </span>
-        <label className="op-name">
-          <span className="muted">Operator</span>
-          <input
-            type="text"
-            value={operator}
-            maxLength={40}
-            placeholder="your name"
-            aria-label="Operator name"
-            data-testid="operator-name"
-            onChange={(e) => setOperator(e.target.value)}
-          />
-        </label>
+        <span className="muted diag-hint">The agent reads data. It cannot change the machine.</span>
       </div>
 
       {error && (
@@ -116,35 +111,82 @@ export function DiagnosisPanel() {
         </p>
       )}
 
-      {investigation && (investigation.steps.length > 0 || running) && (
+      {investigation && (investigation.steps.length > 0 || running) && !report && (
         <>
           <h3>Agent activity</h3>
           <AgentTimeline steps={investigation.steps} running={running} />
         </>
       )}
 
-      {investigation?.report && <ReportView stored={investigation.report} />}
-
-      {shown.length > 0 && (
-        <>
-          <h3>Proposed recovery</h3>
-          {shown.map((p) => (
-            <ProposalCard key={p.id} proposal={p} />
-          ))}
-          <p className="muted safe-note">
-            The agent can only propose. Nothing runs until you approve it; the backend re-validates the action
-            against its allowlist.
-          </p>
-        </>
+      {report && (
+        <section className="phase phase-diagnosis" data-testid="phase-diagnosis">
+          <h3 className="phase-title">
+            <b>1</b> Diagnosis <small>what the rules established from simulator data</small>
+          </h3>
+          <ReportView stored={report} showRecommendations={false} />
+        </section>
       )}
 
-      {decided.length > 0 && (
-        <>
-          <h3>Previous decisions</h3>
-          {decided.map((p) => (
-            <ProposalCard key={p.id} proposal={p} compact />
-          ))}
-        </>
+      {(report || shown.length > 0) && (
+        <section className="phase phase-recommendation" data-testid="phase-recommendation">
+          <h3 className="phase-title">
+            <b>2</b> Recommendation <small>proposed only, nothing has run</small>
+          </h3>
+          {recommended.length > 0 && (
+            <ol className="actions" data-testid="recommended-actions">
+              {recommended.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ol>
+          )}
+          <label className="op-name op-decision">
+            <span>Operator</span>
+            <input
+              type="text"
+              value={operator}
+              maxLength={40}
+              placeholder="your name (required to decide)"
+              aria-label="Operator name"
+              data-testid="operator-name"
+              onChange={(e) => setOperator(e.target.value)}
+            />
+          </label>
+          {awaiting.length === 0 ? (
+            <p className="empty" data-testid="no-pending-proposal">
+              No proposal is waiting for a decision.
+            </p>
+          ) : (
+            awaiting.map((p) => <ProposalCard key={p.id} proposal={p} />)
+          )}
+          <p className="muted safe-note">
+            The agent can only propose. Nothing runs until you approve it; the backend re-validates the action
+            against its allowlist and the machine state.
+          </p>
+        </section>
+      )}
+
+      {(report || history.length > 0) && (
+        <section className="phase phase-execution" data-testid="phase-execution">
+          <h3 className="phase-title">
+            <b>3</b> Execution <small>what the simulator actually did after a decision</small>
+          </h3>
+          {history.length === 0 ? (
+            <p className="empty" data-testid="nothing-executed">
+              Nothing has been executed.
+            </p>
+          ) : (
+            history.map((p) => (
+              <ProposalCard key={p.id} proposal={p} compact={decided.some((d) => d.id === p.id)} />
+            ))
+          )}
+        </section>
+      )}
+
+      {investigation && (investigation.steps.length > 0 || running) && report && (
+        <details className="phase phase-activity" open>
+          <summary>Agent activity ({investigation.steps.length} steps)</summary>
+          <AgentTimeline steps={investigation.steps} running={running} />
+        </details>
       )}
     </div>
   )

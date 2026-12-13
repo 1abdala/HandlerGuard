@@ -19,11 +19,19 @@ const verdictClass = (v: string) =>
         : ''
 
 /** Diagnostic report: issue, root cause, confidence, supporting evidence, alarms and recommended actions. */
-export function ReportView({ stored }: { stored: StoredReport }) {
+export function ReportView({
+  stored,
+  showRecommendations = true,
+}: {
+  stored: StoredReport
+  /** The diagnosis panel renders the recommendation itself, as a separate step from the diagnosis. */
+  showRecommendations?: boolean
+}) {
   const r = stored.report
   const pct = Math.round(r.confidence * 100)
   const supporting = r.evidence.filter((e) => e.supports === 'supports')
   const other = r.evidence.filter((e) => e.supports !== 'supports')
+  const llmText = stored.narrativeSource === 'llm'
 
   return (
     <article
@@ -49,7 +57,7 @@ export function ReportView({ stored }: { stored: StoredReport }) {
       <h4 data-testid="report-issue">{r.detectedIssue}</h4>
 
       <dl className="report-facts">
-        <dt>Suspected root cause</dt>
+        <dt>Root cause (rule engine)</dt>
         <dd data-testid="report-root-cause">{r.suspectedRootCause}</dd>
         <dt>Confidence</dt>
         <dd>
@@ -69,9 +77,18 @@ export function ReportView({ stored }: { stored: StoredReport }) {
 
       {r.explanation && (
         <section>
-          <h3>Explanation</h3>
-          <p className="explanation" data-testid="report-explanation">
+          <h3>
+            {llmText
+              ? 'Explanation (written by the language model)'
+              : 'Explanation (generated from the rules)'}
+          </h3>
+          <p className="explanation" data-testid="report-explanation" data-source={stored.narrativeSource}>
             {r.explanation}
+          </p>
+          <p className="muted note" data-testid="explanation-caveat">
+            {llmText
+              ? 'Wording only: every number, unit and alarm code in this text was checked against the tool evidence below. The diagnosis itself comes from the rules, not from the model.'
+              : 'Template text built from the rule engine result and the measurements below; no language model was used.'}
           </p>
           {stored.narrativeNote && <p className="muted note">{stored.narrativeNote}</p>}
         </section>
@@ -121,7 +138,7 @@ export function ReportView({ stored }: { stored: StoredReport }) {
         </section>
       )}
 
-      {r.recommendedActions.length > 0 && (
+      {showRecommendations && r.recommendedActions.length > 0 && (
         <section>
           <h3>Recommended actions</h3>
           <ol className="actions">

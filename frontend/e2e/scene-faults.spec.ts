@@ -8,6 +8,19 @@ const TAGGED: Record<string, string> = {
   VisionCamera: 'Vision camera',
 }
 
+/** Which station card each simulator component rolls up into (mirrors the station health panel). */
+const STATION_OF: Record<string, string> = {
+  InputTray: 'tray',
+  PickArm: 'pick',
+  GantryAxis: 'pick',
+  PositioningStage: 'stage',
+  VisionCamera: 'stage',
+  TestSocket: 'socket',
+  SortGate: 'sort',
+  PassBin: 'sort',
+  FailBin: 'sort',
+}
+
 const SCENARIOS = [
   { fault: 'VacuumLeak', rootCause: 'vacuum_leak_pick_arm', action: 'ReplaceVacuumCup' },
   { fault: 'AxisDrift', rootCause: 'axis_positioning_drift', action: 'RecalibrateAxis' },
@@ -75,6 +88,24 @@ test.describe('3D scene during every fault scenario', () => {
           codes.some((c) => t.includes(c)),
           t,
         ).toBeTruthy()
+      // the monitoring panel agrees with the simulator: the station cards, and the alarm list with faults first
+      await page.getByRole('tab', { name: 'Telemetry' }).click()
+      for (const id of faulted) {
+        await expect(page.getByTestId(`station-${STATION_OF[id]}`)).not.toHaveAttribute(
+          'data-status',
+          'Normal',
+        )
+      }
+      await page.getByRole('tab', { name: /Alarms/ }).click()
+      const rows = page.locator('[data-testid=alarm-row][data-active=true]')
+      await expect(rows).toHaveCount(snap.activeAlarms.length)
+      const shown = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')))
+      expect([...shown].sort()).toEqual([...codes].sort())
+      if (snap.activeAlarms.some((a) => a.severity === 'Fault')) {
+        await expect(rows.first()).toHaveClass(/alarm-fault/)
+      }
+      await expect(rows.first().getByTestId('alarm-state')).toHaveText('Active')
+      await page.getByRole('tab', { name: 'Telemetry' }).click()
       await page.screenshot({ path: `${SHOTS}/scene-${sc.fault.toLowerCase()}-faulted.png` })
 
       // diagnose and approve through the API (the UI path is covered in fault-recovery.spec.ts)
@@ -93,6 +124,12 @@ test.describe('3D scene during every fault scenario', () => {
         { timeout: 90_000, polling: 200 },
       )
       await expect(page.locator('.scene-tag')).toHaveCount(0, { timeout: 30_000 })
+      await page.getByRole('tab', { name: 'Telemetry' }).click()
+      for (const st of ['tray', 'pick', 'stage', 'socket', 'sort']) {
+        await expect(page.getByTestId(`station-${st}`)).toHaveAttribute('data-status', 'Normal', {
+          timeout: 30_000,
+        })
+      }
       await expect.poll(async () => (await scene(page)).signal, { timeout: 30_000 }).not.toBe('red')
       await page.screenshot({ path: `${SHOTS}/scene-${sc.fault.toLowerCase()}-recovered.png` })
       expect(errors).toEqual([])

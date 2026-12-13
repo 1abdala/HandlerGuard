@@ -147,7 +147,93 @@ describe('DiagnosisPanel', () => {
   })
 })
 
+describe('Diagnosis, recommendation and execution are separate steps', () => {
+  it('labels the three phases and says that nothing has been executed before a decision', () => {
+    useAgentStore.setState({
+      investigation: makeInvestigation(),
+      proposals: [makeProposal({ status: 'Pending' })],
+    })
+    render(<DiagnosisPanel />)
+
+    expect(screen.getByTestId('phase-diagnosis')).toHaveTextContent(
+      'what the rules established from simulator data',
+    )
+    expect(screen.getByTestId('phase-recommendation')).toHaveTextContent('proposed only, nothing has run')
+    expect(screen.getByTestId('phase-execution')).toHaveTextContent('what the simulator actually did')
+    expect(screen.getByTestId('nothing-executed')).toBeInTheDocument()
+    // the proposal waiting for a decision is under Recommendation, never under Execution
+    expect(
+      within(screen.getByTestId('phase-recommendation')).getByTestId('proposal-card'),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('phase-execution')).queryByTestId('proposal-card'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('moves a proposal to Execution once it has been decided, and says a rejection ran nothing', () => {
+    useAgentStore.setState({
+      investigation: makeInvestigation({ proposal: null }),
+      proposals: [
+        makeProposal({ id: 7, status: 'Rejected', decidedBy: 'bob', decisionNote: 'inspect first' }),
+      ],
+    })
+    render(<DiagnosisPanel />)
+
+    expect(within(screen.getByTestId('phase-execution')).getByTestId('proposal-card')).toHaveAttribute(
+      'data-status',
+      'Rejected',
+    )
+    expect(screen.getByTestId('proposal-status-note')).toHaveTextContent('No recovery was run')
+    expect(screen.getByTestId('no-pending-proposal')).toBeInTheDocument()
+  })
+
+  it('never presents an LLM-written explanation as evidence', () => {
+    const base = makeInvestigation()
+    useAgentStore.setState({
+      investigation: {
+        ...base,
+        report: base.report
+          ? { ...base.report, mode: 'LlmAssisted', narrativeSource: 'llm', llmModel: 'm' }
+          : null,
+      },
+      proposals: [],
+    })
+    render(<DiagnosisPanel />)
+
+    expect(screen.getByTestId('explanation-caveat')).toHaveTextContent('Wording only')
+    expect(screen.getByTestId('explanation-caveat')).toHaveTextContent(
+      'diagnosis itself comes from the rules',
+    )
+  })
+
+  it('explains an expired proposal and offers no way to approve it', () => {
+    useAgentStore.setState({
+      investigation: makeInvestigation({ proposal: null }),
+      proposals: [makeProposal({ id: 7, status: 'Expired' })],
+    })
+    render(<DiagnosisPanel />)
+
+    expect(screen.getByTestId('proposal-status-note')).toHaveTextContent('can no longer be approved')
+    expect(screen.queryByTestId('approve-btn')).not.toBeInTheDocument()
+  })
+})
+
 describe('Recovery approval', () => {
+  it('requires a reason to reject and none to approve', async () => {
+    useAgentStore.setState({
+      investigation: makeInvestigation(),
+      proposals: [makeProposal({ status: 'Pending' })],
+    })
+    render(<DiagnosisPanel />)
+
+    expect(screen.getByTestId('approve-btn')).toBeEnabled()
+    expect(screen.getByTestId('reject-btn')).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Decision note'), '   ')
+    expect(screen.getByTestId('reject-btn')).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Decision note'), 'inspect cup first')
+    expect(screen.getByTestId('reject-btn')).toBeEnabled()
+  })
+
   it('cannot approve, reject or run a diagnosis while the connection to the backend is down', () => {
     useAppStore.setState({ connection: 'disconnected' })
     useAgentStore.setState({ investigation: makeInvestigation(), proposals: [makeProposal()] })
