@@ -43,9 +43,15 @@ jobs:
           npm run build
       - name: Playwright end-to-end
         working-directory: frontend
+        shell: bash
         run: |
           npx playwright install --with-deps chromium
-          npm run e2e
+          set -o pipefail
+          npm run e2e 2>&1 | tee e2e.log || {
+            # Logs of a public repo are only downloadable when signed in; annotations are readable by everyone.
+            echo "::error title=Playwright failed::$(grep -vE '^\s*$' e2e.log | tail -n 40 | cut -c1-300 | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          }
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -106,14 +112,36 @@ jobs:
         run: .\scripts\setup.ps1
       - name: test-all.ps1 (PowerShell 7) without the browser tests
         shell: pwsh
-        run: .\scripts\test-all.ps1 -SkipE2E
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'test-all.log'
+          $failed = $false
+          try { .\scripts\test-all.ps1 -SkipE2E *>&1 | Tee-Object -FilePath $log } catch { $_ | Out-String | Add-Content $log; $failed = $true }
+          if ($failed -or $LASTEXITCODE) {
+            $tail = (Get-Content $log | Where-Object { $_.Trim() } | Select-Object -Last 40 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }) -join '%0A'
+            Write-Host "::error title=test-all.ps1 failed::$tail"
+            exit 1
+          }
       - name: Playwright end-to-end
         shell: pwsh
         working-directory: frontend
-        run: npm run e2e
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e.log'
+          npm run e2e *>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE) {
+            $tail = (Get-Content $log | Where-Object { $_.Trim() } | Select-Object -Last 40 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }) -join '%0A'
+            Write-Host "::error title=Playwright failed::$tail"
+            exit 1
+          }
       - name: smoke.ps1 (Windows PowerShell 5.1) - run.ps1 end to end
         shell: powershell
-        run: .\scripts\smoke.ps1
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'smoke.log'
+          .\scripts\smoke.ps1 *>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE) {
+            $tail = (Get-Content $log | Where-Object { $_.Trim() } | Select-Object -Last 40 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }) -join '%0A'
+            Write-Host "::error title=smoke.ps1 failed::$tail"
+            exit 1
+          }
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

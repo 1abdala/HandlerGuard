@@ -1,5 +1,7 @@
-* text=auto
-*.sh text eol=lf
+# Work trees use LF everywhere except Windows scripts, so Prettier/ESLint and the shell scripts behave the same on
+# Windows runners and on Linux. (CRLF checkouts made `prettier --check` fail on Windows.)
+* text=auto eol=lf
 *.ps1 text eol=crlf
+*.sh text eol=lf
 *.png binary
 *.jpg binary

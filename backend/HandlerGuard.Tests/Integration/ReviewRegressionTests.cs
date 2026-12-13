@@ -358,3 +358,75 @@ public class InputLimitTests : IDisposable
         Assert.True(codes.Count(c => c == HttpStatusCode.Accepted) <= 30, "no more than 30 investigations may start per minute");
     }
 }
+
+/// <summary>
+/// The built frontend is served by the API in demo mode. A routing change once made the SPA fallback swallow requests for
+/// real files (CSS/JS came back as index.html), which no API-level test noticed because they never ask for assets.
+/// </summary>
+public class StaticFrontendTests : IDisposable
+{
+    private readonly string _dist = Path.Combine(Path.GetTempPath(), $"hg-dist-{Guid.NewGuid():N}");
+    private readonly HandlerGuardFactory _factory = new();
+
+    public StaticFrontendTests()
+    {
+        Directory.CreateDirectory(Path.Combine(_dist, "assets"));
+        File.WriteAllText(Path.Combine(_dist, "index.html"), "<!doctype html><div id=\"root\">spa-shell</div>");
+        File.WriteAllText(Path.Combine(_dist, "assets", "app.js"), "export const marker = 'real-javascript-file';");
+        File.WriteAllText(Path.Combine(_dist, "assets", "app.css"), "body{color:red}");
+        _factory.ExtraSettings["Frontend:DistPath"] = _dist;
+    }
+
+    public void Dispose()
+    {
+        _factory.Dispose();
+        Directory.Delete(_dist, recursive: true);
+    }
+
+    [Fact]
+    public async Task Real_files_are_served_with_their_own_content_and_type_not_the_SPA_shell()
+    {
+        var client = _factory.CreateClient();
+
+        var js = await client.GetAsync("/assets/app.js");
+        var css = await client.GetAsync("/assets/app.css");
+
+        Assert.Equal(HttpStatusCode.OK, js.StatusCode);
+        Assert.Contains("real-javascript-file", await js.Content.ReadAsStringAsync());
+        Assert.Contains("javascript", js.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("text/css", css.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/history/session/3")]
+    [InlineData("/some/client/route")]
+    public async Task Client_side_routes_get_the_SPA_shell(string path)
+    {
+        var response = await _factory.CreateClient().GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("spa-shell", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("/api/does-not-exist")]
+    [InlineData("/api/does-not-exist.js")]
+    [InlineData("/api")]
+    [InlineData("/hubs/nothing")]
+    public async Task Unknown_api_and_hub_paths_are_404_problem_responses_never_the_SPA_shell(string path)
+    {
+        var response = await _factory.CreateClient().GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.DoesNotContain("spa-shell", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_missing_asset_is_a_404_not_the_SPA_shell()
+    {
+        var response = await _factory.CreateClient().GetAsync("/assets/missing.js");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+}

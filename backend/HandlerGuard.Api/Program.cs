@@ -81,8 +81,10 @@ app.MapHub<MachineHub>(MachineHub.Path);
 
 if (serveFrontend)
 {
-    // Client-side routes fall back to the SPA shell, but an unknown /api or /hubs path must stay a JSON 404.
-    app.MapFallbackToFile("{*path:regex(^(?!api/|api$|hubs/).*$)}", "index.html", new StaticFileOptions { FileProvider = new PhysicalFileProvider(distPath) });
+    // Client-side routes fall back to the SPA shell, but an unknown /api or /hubs path must stay a JSON 404. The "nonfile"
+    // constraint is essential: without it the fallback also matches /assets/*.js, and the static-file middleware (which
+    // yields to any matched endpoint) would never serve the real file.
+    app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/|api$|hubs/).*$)}", "index.html", new StaticFileOptions { FileProvider = new PhysicalFileProvider(distPath) });
 }
 
 await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync();

@@ -2,6 +2,28 @@ import { create } from 'zustand'
 import { operatorName } from '../services/diagnosticsApi'
 import type { AgentStep, DiagnosticsStatus, Investigation, RecoveryProposal } from '../types/diagnostics'
 
+/**
+ * How far a proposal has progressed. Responses and SignalR pushes can arrive out of order (a recovery in the simulator can
+ * finish before the HTTP response to "approve" is delivered), so an update may only move a proposal forward.
+ */
+const STAGE: Record<string, number> = {
+  Pending: 0,
+  Approved: 1,
+  Executing: 2,
+  Succeeded: 3,
+  Failed: 3,
+  Rejected: 3,
+  Superseded: 3,
+  Expired: 3,
+}
+
+const isOlderThan = (incoming: RecoveryProposal, current: RecoveryProposal): boolean => {
+  const a = STAGE[incoming.status] ?? 0
+  const b = STAGE[current.status] ?? 0
+  if (a !== b) return a < b
+  return incoming.executions.length < current.executions.length
+}
+
 interface AgentStore {
   status: DiagnosticsStatus | null
   investigation: Investigation | null
@@ -74,6 +96,8 @@ export const useAgentStore = create<AgentStore>((set) => ({
   upsertProposal: (p) =>
     set((s) => {
       const exists = s.proposals.some((x) => x.id === p.id)
+      const current = s.proposals.find((x) => x.id === p.id)
+      if (current && isOlderThan(p, current)) return s
       const proposals = exists ? s.proposals.map((x) => (x.id === p.id ? p : x)) : [p, ...s.proposals]
       return { proposals, historyVersion: s.historyVersion + 1 }
     }),
