@@ -17,7 +17,7 @@ public class StartupTests
         occupied.Start();
         var port = ((IPEndPoint)occupied.LocalEndpoint).Port;
         var dll = typeof(Program).Assembly.Location;
-        var dotnet = Environment.ProcessPath!;
+        var dotnet = DotnetHost();
         var db = Path.Combine(Path.GetTempPath(), $"hg-startup-{Guid.NewGuid():N}.db");
 
         var psi = new ProcessStartInfo(dotnet, $"\"{dll}\"")
@@ -43,5 +43,24 @@ public class StartupTests
         Assert.Contains("already in use", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Unhandled exception", text, StringComparison.OrdinalIgnoreCase);
         try { File.Delete(db); } catch (IOException) { }
+    }
+
+    /// <summary>
+    /// The `dotnet` executable. Environment.ProcessPath is NOT it: under `dotnet test` the tests run inside testhost
+    /// (testhost.exe on Windows), which cannot start another application's dll.
+    /// </summary>
+    private static string DotnetHost()
+    {
+        var fromSdk = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+        if (!string.IsNullOrEmpty(fromSdk) && File.Exists(fromSdk))
+        {
+            return fromSdk;
+        }
+
+        // .../dotnet/shared/Microsoft.NETCore.App/<version>/  ->  .../dotnet/dotnet(.exe)
+        var runtimeDir = new DirectoryInfo(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory().TrimEnd(Path.DirectorySeparatorChar));
+        var root = runtimeDir.Parent!.Parent!.Parent!.FullName;
+        var exe = Path.Combine(root, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
+        return File.Exists(exe) ? exe : "dotnet";
     }
 }
