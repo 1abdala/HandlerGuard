@@ -23,6 +23,7 @@ beforeEach(() => {
     investigation: null,
     proposals: [],
     historyVersion: 0,
+    operator: 'operator',
     error: null,
   })
 })
@@ -140,6 +141,36 @@ describe('DiagnosisPanel', () => {
 })
 
 describe('Recovery approval', () => {
+  it('cannot approve or reject until the operator has entered a name', async () => {
+    useAgentStore.setState({ investigation: makeInvestigation(), proposals: [makeProposal()], operator: '' })
+    const fetchMock = stubFetch(() => json(makeProposal({ status: 'Executing' })))
+    render(<DiagnosisPanel />)
+
+    expect(screen.getByTestId('approve-btn')).toBeDisabled()
+    expect(screen.getByTestId('reject-btn')).toBeDisabled()
+    expect(screen.getByTestId('operator-required')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('approve-btn'))
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await userEvent.type(screen.getByTestId('operator-name'), 'dana')
+    expect(screen.getByTestId('approve-btn')).toBeEnabled()
+    await userEvent.click(screen.getByTestId('approve-btn'))
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      action: 'ReplaceVacuumCup',
+      operator: 'dana',
+    })
+  })
+
+  it('treats a whitespace-only name as no name', () => {
+    useAgentStore.setState({
+      investigation: makeInvestigation(),
+      proposals: [makeProposal()],
+      operator: '   ',
+    })
+    render(<DiagnosisPanel />)
+    expect(screen.getByTestId('approve-btn')).toBeDisabled()
+  })
+
   it('approving sends the proposal id, the exact proposed action and the operator, and shows the result', async () => {
     useAgentStore.setState({ investigation: makeInvestigation(), proposals: [makeProposal()] })
     const fetchMock = stubFetch(() =>

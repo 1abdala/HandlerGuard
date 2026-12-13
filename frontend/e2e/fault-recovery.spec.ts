@@ -58,7 +58,9 @@ test.describe('fault diagnosis and approved recovery', () => {
     await expect(page.getByTestId('proposal-status')).toHaveText('Awaiting your decision')
     await page.screenshot({ path: `${SHOTS}/e2e-2-diagnosis.png`, fullPage: false })
 
-    // 7. reject: nothing runs, the machine stays faulted
+    // 7. reject: nothing runs, the machine stays faulted. Decisions need a typed operator name.
+    await expect(page.getByTestId('approve-btn')).toBeDisabled()
+    await page.getByTestId('operator-name').fill('e2e-operator')
     await page.getByLabel('Decision note').fill('Technician must inspect first')
     await page.getByTestId('reject-btn').click()
     await expect(page.locator('[data-testid="proposal-card"][data-status="Rejected"]')).toHaveCount(1)
@@ -102,6 +104,7 @@ test.describe('fault diagnosis and approved recovery', () => {
     await expect(fault.locator('[data-testid="proposal-card"][data-status="Succeeded"]')).toHaveCount(1)
     await expect(page.getByTestId('audit-list')).toContainText('RecoveryRejected')
     await expect(page.getByTestId('audit-list')).toContainText('RecoveryApproved')
+    await expect(page.getByTestId('audit-list')).toContainText('by e2e-operator')
     await expect(page.getByTestId('audit-list')).toContainText('FaultResolved')
     await page.screenshot({ path: `${SHOTS}/e2e-4-history.png` })
 
@@ -135,6 +138,7 @@ test.describe('fault diagnosis and approved recovery', () => {
       'axis_positioning_drift',
       { timeout: 60_000 },
     )
+    await page.getByTestId('operator-name').fill('e2e-operator')
     await page.getByTestId('approve-btn').click()
     await expect(page.locator('[data-testid="proposal-card"][data-status="Failed"]')).toHaveCount(1, {
       timeout: 60_000,

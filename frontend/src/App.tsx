@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { ConnectionBadge } from './components/ConnectionBadge'
 import { WebGLGuard } from './components/WebGLGuard'
 import { useBackendLink } from './hooks/useBackendLink'
@@ -9,11 +9,13 @@ import { HistoryPanel } from './panels/HistoryPanel'
 import { OperatorBar } from './panels/OperatorBar'
 import { TelemetryPanel } from './panels/TelemetryPanel'
 import { ViewportOverlay } from './panels/ViewportOverlay'
-import { HandlerScene } from './scenes/HandlerScene'
 import type { HubFactory } from './services/hubClient'
 import { useAppStore } from './store/appStore'
 import { useAgentStore } from './store/agentStore'
 import { useMachineStore } from './store/machineStore'
+
+// The 3D scene (three.js, ~1 MB) is loaded on demand so the dashboard shell paints first.
+const HandlerScene = lazy(() => import('./scenes/HandlerScene').then((m) => ({ default: m.HandlerScene })))
 
 type Tab = 'telemetry' | 'alarms' | 'diagnosis' | 'history' | 'events'
 
@@ -71,7 +73,15 @@ export default function App({
         <section className="viewport" aria-label="Equipment view">
           {!hideScene && (
             <WebGLGuard>
-              <HandlerScene />
+              <Suspense
+                fallback={
+                  <p className="empty scene-loading" data-testid="scene-loading">
+                    Loading 3D view…
+                  </p>
+                }
+              >
+                <HandlerScene />
+              </Suspense>
             </WebGLGuard>
           )}
           <ViewportOverlay />

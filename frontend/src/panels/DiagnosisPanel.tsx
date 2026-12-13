@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { diagnosticsApi, operatorName } from '../services/diagnosticsApi'
+import { diagnosticsApi } from '../services/diagnosticsApi'
 import { useAgentStore } from '../store/agentStore'
 import { useMachineStore } from '../store/machineStore'
 import { AgentTimeline } from './AgentTimeline'
@@ -15,7 +15,8 @@ export function DiagnosisPanel() {
   const setInvestigation = useAgentStore((s) => s.setInvestigation)
   const [error, setError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
-  const [operator, setOperator] = useState(operatorName.get())
+  const operator = useAgentStore((s) => s.operator)
+  const setOperator = useAgentStore((s) => s.setOperator)
 
   const running = investigation?.status === 'Running'
   const stopped = !view || view.mode === 'Stopped'
@@ -43,7 +44,7 @@ export function DiagnosisPanel() {
     setStarting(true)
     setError(null)
     try {
-      setInvestigation(await diagnosticsApi.run())
+      setInvestigation(await diagnosticsApi.run(operator.trim()))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start the investigation')
     } finally {
@@ -78,11 +79,10 @@ export function DiagnosisPanel() {
             type="text"
             value={operator}
             maxLength={40}
+            placeholder="your name"
             aria-label="Operator name"
-            onChange={(e) => {
-              setOperator(e.target.value)
-              operatorName.set(e.target.value.trim() || 'operator')
-            }}
+            data-testid="operator-name"
+            onChange={(e) => setOperator(e.target.value)}
           />
         </label>
       </div>

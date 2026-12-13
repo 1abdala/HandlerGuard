@@ -32,6 +32,14 @@ if (-not $NoBuild) {
     if ($LASTEXITCODE) { throw 'backend build failed' }
 }
 
+if (-not (Test-Path "$root\frontend\dist\index.html")) {
+    Write-Warning 'frontend\dist was not found: the API will start but the web UI will not be served. Run without -NoBuild.'
+}
+
+# Fail early with a clear message if the port is taken (Kestrel's own error is easy to miss).
+$probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 5080)
+try { $probe.Start(); $probe.Stop() } catch { throw 'Port 5080 is already in use. Stop the other HandlerGuard/API process first.' }
+
 if ($LlmEndpoint) { $env:HANDLERGUARD_Llm__Endpoint = $LlmEndpoint }
 if ($LlmModel)    { $env:HANDLERGUARD_Llm__Model = $LlmModel }
 if ($LlmApiKey)   { $env:HANDLERGUARD_Llm__ApiKey = $LlmApiKey }

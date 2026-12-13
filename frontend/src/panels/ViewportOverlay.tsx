@@ -26,8 +26,11 @@ export function ViewportOverlay() {
             <span className="hud-step" data-testid="machine-step">
               {view.step}
             </span>
-            <span className="hud-meta">
-              Session {view.sessionNumber} · t {view.simTime.toFixed(1)} s
+            <span
+              className="hud-meta"
+              title="In-memory run number of the simulator. The History tab lists stored sessions, which are numbered separately."
+            >
+              Run {view.sessionNumber} · t {view.simTime.toFixed(1)} s
             </span>
           </>
         ) : (

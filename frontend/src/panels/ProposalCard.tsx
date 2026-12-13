@@ -34,6 +34,7 @@ export function ProposalCard({
   compact?: boolean
 }) {
   const upsert = useAgentStore((s) => s.upsertProposal)
+  const operator = useAgentStore((s) => s.operator.trim())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -103,19 +104,25 @@ export function ProposalCard({
             maxLength={200}
             onChange={(e) => setNote(e.target.value)}
           />
+          {!operator && (
+            <p className="muted" data-testid="operator-required">
+              Enter your operator name (Diagnosis tab, top right) to approve or reject: decisions are recorded
+              under it.
+            </p>
+          )}
           <button
             className="btn btn-ok"
-            disabled={busy}
+            disabled={busy || !operator}
             data-testid="approve-btn"
-            onClick={() => void decide(() => diagnosticsApi.approve(proposal.id, proposal.action))}
+            onClick={() => void decide(() => diagnosticsApi.approve(proposal.id, proposal.action, operator))}
           >
             Approve &amp; execute
           </button>
           <button
             className="btn btn-danger"
-            disabled={busy}
+            disabled={busy || !operator}
             data-testid="reject-btn"
-            onClick={() => void decide(() => diagnosticsApi.reject(proposal.id, note))}
+            onClick={() => void decide(() => diagnosticsApi.reject(proposal.id, note, operator))}
           >
             Reject
           </button>

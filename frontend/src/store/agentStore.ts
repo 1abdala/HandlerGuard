@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { operatorName } from '../services/diagnosticsApi'
 import type { AgentStep, DiagnosticsStatus, Investigation, RecoveryProposal } from '../types/diagnostics'
 
 interface AgentStore {
@@ -7,8 +8,11 @@ interface AgentStore {
   proposals: RecoveryProposal[]
   /** Bumped whenever persisted history may have changed, so the History tab refetches. */
   historyVersion: number
+  /** Self-declared operator name; approving or rejecting a recovery needs one. */
+  operator: string
   error: string | null
 
+  setOperator: (name: string) => void
   setStatus: (s: DiagnosticsStatus) => void
   setInvestigation: (i: Investigation | null) => void
   pushStep: (investigationId: string, step: AgentStep) => void
@@ -23,8 +27,13 @@ export const useAgentStore = create<AgentStore>((set) => ({
   investigation: null,
   proposals: [],
   historyVersion: 0,
+  operator: operatorName.get(),
   error: null,
 
+  setOperator: (name) => {
+    operatorName.set(name.trim())
+    set({ operator: name })
+  },
   setStatus: (status) => set({ status }),
   setInvestigation: (investigation) =>
     set((s) => {

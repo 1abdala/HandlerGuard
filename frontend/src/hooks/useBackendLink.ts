@@ -75,7 +75,8 @@ export function useBackendLink(factory?: HubFactory): void {
         machineApi.events().then((e) => !cancelled && machine.setEvents(e)),
         diagnosticsApi.status().then((st) => !cancelled && agent.setStatus(st)),
         diagnosticsApi.proposals().then((p) => !cancelled && agent.setProposals(p)),
-        diagnosticsApi.latest().then((i) => !cancelled && i && agent.setInvestigation(i)),
+        // After a reconnect/backend restart the previous run may be gone: show what the server has, or nothing.
+        diagnosticsApi.latest().then((i) => !cancelled && agent.setInvestigation(i ?? null)),
       ])
     }
 
