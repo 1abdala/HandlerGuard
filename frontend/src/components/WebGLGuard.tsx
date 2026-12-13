@@ -6,6 +6,7 @@ import { Component, type ReactNode } from 'react'
  * browser started evicting the OLDEST contexts, which includes the one the 3D scene is drawing with (a blank canvas).
  */
 let cachedSupport: boolean | undefined
+let cachedRenderer = ''
 
 export function webglAvailable(): boolean {
   if (cachedSupport !== undefined) return cachedSupport
@@ -13,6 +14,8 @@ export function webglAvailable(): boolean {
     const canvas = document.createElement('canvas')
     const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as
       WebGLRenderingContext | WebGL2RenderingContext | null
+    const info = gl?.getExtension('WEBGL_debug_renderer_info')
+    cachedRenderer = info && gl ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
     cachedSupport = !!gl
   } catch {
@@ -21,9 +24,16 @@ export function webglAvailable(): boolean {
   return cachedSupport
 }
 
+/** Name of the GPU / software rasteriser reported by the one-time probe ('' when the browser hides it). */
+export function probedRenderer(): string {
+  webglAvailable()
+  return cachedRenderer
+}
+
 /** Test hook: forget the cached probe result. */
 export function resetWebglProbeForTests(): void {
   cachedSupport = undefined
+  cachedRenderer = ''
 }
 
 const Unavailable = ({ reason }: { reason: string }) => (

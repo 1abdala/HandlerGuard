@@ -6,18 +6,24 @@ import { useMachineStore } from '../../store/machineStore'
 import type { ComponentId } from '../../types/machine'
 import { COMPONENT_LABEL, STATUS_COLOR, type Bounds } from '../layout'
 
+type V3 = [number, number, number]
+
 interface Props {
   id: ComponentId
   bounds: Bounds
-  /** Show the floating tag for warnings and faults. */
+  /** Show the alarm tag for warnings and faults. */
   tag?: boolean
+  /** Position of the mounted indicator lamp relative to the bounds centre (facing the operator, +z). */
+  lamp?: V3
 }
 
 /**
- * Consistent status language for every component: a green/amber/red LED, a pulsing coloured volume for
- * warnings and faults, a floating tag naming the alarm, and a blue outline when selected.
+ * Status language for every component, driven by the simulator's component status:
+ *  - a small indicator lamp mounted on the hardware (green / amber / red),
+ *  - for warnings and faults a pulsing outline around the affected assembly and an alarm tag with the alarm code,
+ *  - a blue outline while the component is selected.
  */
-export function StatusMarker({ id, bounds, tag = true }: Props) {
+export function StatusMarker({ id, bounds, tag = true, lamp }: Props) {
   const status = useMachineStore((s) => s.view?.components.find((c) => c.id === id)?.status ?? 'Normal')
   const detail = useMachineStore((s) => s.view?.components.find((c) => c.id === id)?.detail ?? null)
   const alarmCode = useMachineStore(
@@ -41,48 +47,57 @@ export function StatusMarker({ id, bounds, tag = true }: Props) {
     if (status === 'Normal') return
     const rate = status === 'Fault' ? 5 : 2.2
     const pulse = 0.5 + 0.5 * Math.sin(clock.elapsedTime * rate)
-    if (fill.current) fill.current.opacity = status === 'Fault' ? 0.1 + 0.2 * pulse : 0.06 + 0.07 * pulse
-    if (line.current) line.current.opacity = 0.6 + 0.4 * pulse
+    if (fill.current) fill.current.opacity = status === 'Fault' ? 0.05 + 0.1 * pulse : 0.03 + 0.05 * pulse
+    if (line.current) line.current.opacity = 0.65 + 0.35 * pulse
   })
 
   const color = STATUS_COLOR[status]
+  const lampPos: V3 = lamp ?? [size[0] / 2 - 0.14, -size[1] / 2 + 0.16, size[2] / 2 + 0.012]
   return (
     <group position={center} userData={{ componentId: id, status }}>
       {status !== 'Normal' && (
         <>
-          <mesh renderOrder={5}>
+          <mesh renderOrder={5} raycast={() => null}>
             <boxGeometry args={size} />
-            <meshBasicMaterial ref={fill} color={color} transparent opacity={0.15} depthWrite={false} />
+            <meshBasicMaterial ref={fill} color={color} transparent opacity={0.1} depthWrite={false} />
           </mesh>
-          <lineSegments geometry={edges} renderOrder={6}>
+          <lineSegments geometry={edges} renderOrder={6} raycast={() => null}>
             <lineBasicMaterial ref={line} color={color} transparent />
           </lineSegments>
         </>
       )}
       {selected && (
-        <lineSegments geometry={selEdges} renderOrder={7}>
-          <lineBasicMaterial color="#3aa3ff" />
+        <lineSegments geometry={selEdges} renderOrder={7} raycast={() => null}>
+          <lineBasicMaterial color="#1f7ae0" />
         </lineSegments>
       )}
-      {/* Status LED, always visible. */}
-      <mesh position={[-size[0] / 2 + 0.06, size[1] / 2 + 0.07, size[2] / 2 - 0.06]}>
-        <sphereGeometry args={[0.055, 16, 12]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={color}
-          emissiveIntensity={status === 'Normal' ? 0.6 : 1.8}
-        />
-      </mesh>
+      {/* Indicator lamp bolted to the assembly. */}
+      <group position={lampPos}>
+        <mesh castShadow raycast={() => null}>
+          <boxGeometry args={[0.13, 0.085, 0.03]} />
+          <meshStandardMaterial color="#25282d" metalness={0.4} roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0, 0.02]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}>
+          <cylinderGeometry args={[0.027, 0.027, 0.02, 16]} />
+          <meshStandardMaterial
+            color={color}
+            emissive={color}
+            emissiveIntensity={status === 'Normal' ? 0.5 : 1.8}
+            roughness={0.3}
+          />
+        </mesh>
+      </group>
       {tag && status !== 'Normal' && (
         <Html
-          position={[0, size[1] / 2 + 0.38, 0]}
+          position={[0, size[1] / 2 + 0.25, 0]}
           center
           distanceFactor={9}
           zIndexRange={[20, 0]}
           style={{ pointerEvents: 'none' }}
         >
           <div className={`scene-tag scene-tag-${status.toLowerCase()}`} title={detail ?? undefined}>
-            <b>{status === 'Fault' ? 'FAULT' : 'WARNING'}</b> · {COMPONENT_LABEL[id]}
+            <b>{status === 'Fault' ? 'FAULT' : 'WARNING'}</b>
+            <span>{COMPONENT_LABEL[id]}</span>
             {alarmCode && <span className="scene-tag-code">{alarmCode}</span>}
           </div>
         </Html>

@@ -1,10 +1,13 @@
-import { Grid, OrbitControls } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect } from 'react'
+import * as THREE from 'three'
 import { getLatestSnapshot } from '../store/liveState'
 import { useMachineStore } from '../store/machineStore'
 import { CameraRig } from './CameraRig'
 import { DEFAULT_LAYOUT, OVERVIEW_POSE } from './layout'
+import { disposeAssets } from './assets'
+import { Conveyors } from './parts/Conveyors'
 import { Devices } from './parts/Devices'
 import { GantryArm } from './parts/GantryArm'
 import { InputTray } from './parts/InputTray'
@@ -13,14 +16,19 @@ import { SortGateAndBins } from './parts/SortGateAndBins'
 import { StageAndVision } from './parts/StageAndVision'
 import { TestSocket } from './parts/TestSocket'
 import { sceneProbe } from './sceneProbe'
+import { Studio } from './Studio'
+import { renderQuality } from './quality'
 
 function FrameCounter() {
   const camera = useThree((s) => s.camera)
+  const gl = useThree((s) => s.gl)
   const controls = useThree((s) => s.controls) as {
     target: { toArray: () => [number, number, number] }
   } | null
   useFrame(() => {
     sceneProbe.frames++
+    sceneProbe.drawCalls = gl.info.render.calls
+    sceneProbe.triangles = gl.info.render.triangles
     sceneProbe.camera = camera.position.toArray() as [number, number, number]
     if (controls) sceneProbe.cameraTarget = controls.target.toArray()
   })
@@ -38,49 +46,28 @@ export function HandlerScene() {
     w.__handlerGuard = { snapshot: () => getLatestSnapshot(), scene: () => ({ ...sceneProbe }) }
     return () => {
       delete w.__handlerGuard
+      disposeAssets()
     }
   }, [])
 
   return (
     <Canvas
-      shadows
-      flat
-      dpr={[1, 1.75]}
-      camera={{ fov: 36, near: 0.1, far: 80, position: OVERVIEW_POSE.position }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      shadows="percentage"
+      dpr={renderQuality() === 'lite' ? 0.85 : [1, 1.75]}
+      camera={{ fov: 30, near: 0.1, far: 120, position: OVERVIEW_POSE.position }}
+      gl={{
+        antialias: renderQuality() === 'high',
+        powerPreference: 'high-performance',
+        toneMapping: THREE.NeutralToneMapping,
+      }}
+      scene={{ environmentIntensity: 0.75 }}
       onPointerMissed={() => select(null)}
       aria-label="3D view of the test handler"
     >
-      <color attach="background" args={['#0a0e14']} />
-      <fog attach="fog" args={['#0a0e14', 16, 36]} />
-      <hemisphereLight args={['#d6e4ff', '#2a3646', 1.25]} />
-      <directionalLight
-        position={[5, 9, 6]}
-        intensity={2.6}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={5}
-        shadow-camera-bottom={-5}
-        shadow-bias={-0.0004}
-      />
-      <pointLight position={[-4, 3.5, 4.5]} intensity={28} color="#8dbbff" distance={16} />
-      <pointLight position={[4, 3.5, 4.5]} intensity={22} color="#ffe2b0" distance={16} />
+      <Studio />
       <Suspense fallback={null}>
-        <Grid
-          position={[0, -0.95, 0]}
-          args={[40, 40]}
-          cellSize={0.5}
-          cellThickness={0.5}
-          cellColor="#1a2433"
-          sectionSize={2.5}
-          sectionThickness={1}
-          sectionColor="#27384f"
-          fadeDistance={22}
-          infiniteGrid
-        />
         <MachineFrame layout={layout} />
+        <Conveyors />
         <InputTray layout={layout} />
         <StageAndVision layout={layout} />
         <TestSocket layout={layout} />
@@ -93,7 +80,7 @@ export function HandlerScene() {
         enableDamping
         dampingFactor={0.12}
         minDistance={2}
-        maxDistance={18}
+        maxDistance={26}
         maxPolarAngle={Math.PI / 2.05}
         target={OVERVIEW_POSE.target}
       />

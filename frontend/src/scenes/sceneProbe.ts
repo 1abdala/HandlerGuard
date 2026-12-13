@@ -11,6 +11,9 @@ export interface SceneProbe {
   gateAngle: number
   trayOffsetXmm: number
   deviceMeshes: number
+  /** Draw calls and triangles of the last rendered frame (renderer statistics). */
+  drawCalls: number
+  triangles: number
   vacuumGlow: number
   inspectBeam: boolean
   camera: [number, number, number]
@@ -26,6 +29,8 @@ export const sceneProbe: SceneProbe = {
   gateAngle: 0,
   trayOffsetXmm: 0,
   deviceMeshes: 0,
+  drawCalls: 0,
+  triangles: 0,
   vacuumGlow: 0,
   inspectBeam: false,
   camera: [0, 0, 0],

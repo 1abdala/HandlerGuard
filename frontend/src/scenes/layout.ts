@@ -1,3 +1,4 @@
+import * as THREE from 'three'
 import type { ComponentId, ComponentStatus, DeviceStatus, MachineConfig } from '../types/machine'
 
 /** 1 scene unit = 100 mm. Machine X runs along the rail, machine Y is lateral (scene Z), machine Z is height (scene Y). */
@@ -53,8 +54,19 @@ export const DEVICE_COLOR: Record<DeviceStatus, string> = {
   Purged: '#59616d',
 }
 
-export const ARM_BEAM_Y = 2.1
-export const ARM_HOUSING_BOTTOM_Y = 1.35
+/** Heights (scene units, 1 = 100 mm). The deck plate is recessed; every station rises from it to a common work surface. */
+export const DECK_Y = -0.55
+export const FLOOR_Y = -2.22
+/** Top of the carriers/sockets/stages: devices (35 mm thick) rest on this plane. */
+export const WORK_Y = 0.0825
+export const TOP_Y = 2.55
+export const FRAME_X = 4.6
+export const FRAME_Z = 1.8
+export const ARM_BEAM_Y = 1.8
+export const ARM_HOUSING_BOTTOM_Y = 1.05
+
+/** Everything that belongs to the machine, conveyor stubs and signal tower included (used to check the camera framing). */
+export const MACHINE_EXTENT = { min: [-5.5, FLOOR_Y, -2.0], max: [5.5, TOP_Y + 0.85, 2.1] } as const
 
 export interface Bounds {
   center: [number, number, number]
@@ -65,24 +77,24 @@ export function componentBounds(id: ComponentId, l: Layout): Bounds {
   const x = (mm: number) => toSceneX(mm)
   switch (id) {
     case 'InputTray':
-      return { center: [x(l.trayX), 0.12, 0], size: [1.7, 0.4, 1.35] }
+      return { center: [x(l.trayX), -0.1, -0.1], size: [2.0, 0.9, 2.1] }
     case 'GantryAxis':
-      return { center: [0, ARM_BEAM_Y, 0], size: [9.0, 0.34, 0.5] }
+      return { center: [0, ARM_BEAM_Y, 0], size: [9.0, 0.5, 0.7] }
     case 'PickArm':
       // Positioned relative to the arm carriage by the arm itself.
-      return { center: [0, 1.1, 0], size: [0.62, 1.75, 0.62] }
+      return { center: [0, 1.1, 0.1], size: [0.7, 2.2, 0.8] }
     case 'PositioningStage':
-      return { center: [x(l.stageX), 0.12, 0], size: [1.15, 0.32, 1.15] }
+      return { center: [x(l.stageX), -0.12, 0], size: [1.5, 0.85, 1.5] }
     case 'VisionCamera':
-      return { center: [x(l.stageX), 1.15, -0.62], size: [0.62, 0.55, 0.62] }
+      return { center: [x(l.stageX), 1.2, -0.7], size: [0.62, 0.8, 0.9] }
     case 'TestSocket':
-      return { center: [x(l.socketX), 0.2, 0], size: [1.2, 0.6, 1.2] }
+      return { center: [x(l.socketX), 0.0, 0], size: [1.5, 1.1, 1.5] }
     case 'SortGate':
-      return { center: [x(l.gateX), 0.17, 0], size: [0.85, 0.42, 0.85] }
+      return { center: [x(l.gateX), -0.1, 0], size: [0.9, 0.9, 0.62] }
     case 'PassBin':
-      return { center: [x(l.gateX), 0.1, toSceneZ(l.binOffsetY)], size: [0.75, 0.3, 0.75] }
+      return { center: [x(l.gateX), -0.2, toSceneZ(l.binOffsetY)], size: [0.8, 0.7, 0.8] }
     case 'FailBin':
-      return { center: [x(l.gateX), 0.1, -toSceneZ(l.binOffsetY)], size: [0.75, 0.3, 0.75] }
+      return { center: [x(l.gateX), -0.2, -toSceneZ(l.binOffsetY)], size: [0.8, 0.7, 0.8] }
   }
 }
 
@@ -91,14 +103,65 @@ export interface CameraPose {
   target: [number, number, number]
 }
 
-export const OVERVIEW_POSE: CameraPose = { position: [0.3, 4.7, 9.9], target: [0, 0.45, 0] }
+/** Elevated three-quarter view from the operator side that frames the whole machine, both conveyor stubs included. */
+const DEFAULT_OVERVIEW: CameraPose = { position: [5.0, 6.2, 14.8], target: [0, 0.3, 0] }
 
-export function cameraPoseFor(id: ComponentId | 'Overview', l: Layout, armXmm: number): CameraPose {
-  if (id === 'Overview') return OVERVIEW_POSE
-  if (id === 'GantryAxis') return { position: [0, 3.2, 5.6], target: [0, 1.6, 0] }
+/** `?cam=px,py,pz,tx,ty,tz` starts the overview from another pose (used to capture reference angles). */
+function overviewPose(): CameraPose {
+  const raw = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('cam')
+  const v = raw?.split(',').map(Number)
+  if (!v || v.length !== 6 || v.some((n) => !Number.isFinite(n))) return DEFAULT_OVERVIEW
+  return { position: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]] }
+}
+export const OVERVIEW_POSE: CameraPose = overviewPose()
+
+export const CAMERA_FOV = 30
+
+/**
+ * The overview pose pulled back (along its own viewing direction) just far enough that the whole machine, conveyors
+ * included, fits the viewport at the given aspect ratio, with a small margin.
+ */
+export function fitOverview(aspect: number, margin = 0.95): CameraPose {
+  const target = new THREE.Vector3(...OVERVIEW_POSE.target)
+  const dir = new THREE.Vector3(...OVERVIEW_POSE.position).sub(target).normalize()
+  const { min, max } = MACHINE_EXTENT
+  const corners: THREE.Vector3[] = []
+  for (const x of [min[0], max[0]])
+    for (const y of [min[1], max[1]])
+      for (const z of [min[2], max[2]]) corners.push(new THREE.Vector3(x, y, z))
+  const cam = new THREE.PerspectiveCamera(CAMERA_FOV, Math.max(0.5, aspect), 0.1, 120)
+  const fits = (d: number): boolean => {
+    cam.position.copy(target).addScaledVector(dir, d)
+    cam.lookAt(target)
+    cam.updateMatrixWorld()
+    cam.updateProjectionMatrix()
+    return corners.every((c) => {
+      const p = c.clone().project(cam)
+      return Math.abs(p.x) <= margin && Math.abs(p.y) <= margin
+    })
+  }
+  let lo = 4
+  let hi = 70
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2
+    if (fits(mid)) hi = mid
+    else lo = mid
+  }
+  const p = target.clone().addScaledVector(dir, hi)
+  return { position: [p.x, p.y, p.z], target: OVERVIEW_POSE.target }
+}
+
+export function cameraPoseFor(
+  id: ComponentId | 'Overview',
+  l: Layout,
+  armXmm: number,
+  aspect = 1.5,
+): CameraPose {
+  if (id === 'Overview') return fitOverview(aspect)
+  if (id === 'GantryAxis') return { position: [0, 3.0, 6.5], target: [0, 1.5, 0] }
   if (id === 'PickArm') {
     const ax = toSceneX(armXmm)
-    return { position: [ax + 1.3, 2.3, 2.6], target: [ax, 0.9, 0] }
+    return { position: [ax + 1.6, 1.9, 3.4], target: [ax, 0.85, 0] }
   }
   const b = componentBounds(id, l)
   const [cx, cy, cz] = b.center

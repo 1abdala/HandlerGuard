@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { WebGLGuard, resetWebglProbeForTests } from './WebGLGuard'
+import { WebGLGuard, probedRenderer, resetWebglProbeForTests } from './WebGLGuard'
 
 describe('WebGLGuard', () => {
   let getContext: ReturnType<typeof vi.fn>
@@ -9,7 +9,11 @@ describe('WebGLGuard', () => {
   beforeEach(() => {
     resetWebglProbeForTests()
     loseContext = vi.fn()
-    getContext = vi.fn(() => ({ getExtension: () => ({ loseContext }) }))
+    getContext = vi.fn(() => ({
+      getExtension: (name: string) =>
+        name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 37446 } : { loseContext },
+      getParameter: () => 'Mock GPU',
+    }))
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       getContext as unknown as typeof HTMLCanvasElement.prototype.getContext,
     )
@@ -35,6 +39,12 @@ describe('WebGLGuard', () => {
     expect(screen.getByText('scene')).toBeInTheDocument()
     expect(getContext).toHaveBeenCalledTimes(1)
     expect(loseContext).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports the renderer name from the same single probe', () => {
+    expect(probedRenderer()).toBe('Mock GPU')
+    expect(probedRenderer()).toBe('Mock GPU')
+    expect(getContext).toHaveBeenCalledTimes(1)
   })
 
   it('shows a readable message instead of the scene when WebGL is not available', () => {
