@@ -395,15 +395,7 @@ public sealed class RecoveryService : IRecoveryProposer, IMachineEventHandler
         }
     }
 
-    private static string RequireOperator(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new ValidationException("An operator name is required to approve or reject a recovery.", "operator_required");
-        }
-
-        return name.Trim();
-    }
+    private static string RequireOperator(string? name) => OperatorName.Normalize(name);
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
 

@@ -168,8 +168,17 @@ public sealed class DiagnosticAgent
             {
                 await StepAsync(run, "proposal", "Preparing recovery proposal", $"{FaultCatalog.GetAction(action).DisplayName}: waits for operator approval.", "running", ct).ConfigureAwait(false);
                 var reason = $"{report.SuspectedRootCause} Confidence {report.Confidence.ToString("0.00", CultureInfo.InvariantCulture)}.";
-                run.Proposal = await toolbox.ProposeRecoveryAsync(action.ToString(), reason, ct).ConfigureAwait(false);
-                await StepAsync(run, "proposal", run.Proposal.Created ? "Proposal pending operator approval" : "Proposal not created", run.Proposal.Message, run.Proposal.Created ? "ok" : "error", ct).ConfigureAwait(false);
+                try
+                {
+                    run.Proposal = await toolbox.ProposeRecoveryAsync(action.ToString(), reason, ct).ConfigureAwait(false);
+                    await StepAsync(run, "proposal", run.Proposal.Created ? "Proposal pending operator approval" : "Proposal not created", run.Proposal.Message, run.Proposal.Created ? "ok" : "error", ct).ConfigureAwait(false);
+                }
+                catch (DomainException ex)
+                {
+                    // The machine moved on while the report was being written (reset, another recovery, ...). The report
+                    // is still valid evidence of what was seen; there is just nothing to propose any more.
+                    await StepAsync(run, "proposal", "Proposal not created", $"The machine state is no longer the one that was diagnosed: {ex.Message}", "error", ct).ConfigureAwait(false);
+                }
             }
             else if (report.Verdict == DiagnosticVerdict.EarlyWarning)
             {
@@ -183,7 +192,15 @@ public sealed class DiagnosticAgent
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "Investigation {Id} failed", run.Id);
+            if (ex is DomainException)
+            {
+                _logger.LogInformation("Investigation {Id} refused: {Message}", run.Id, ex.Message);
+            }
+            else
+            {
+                _logger.LogError(ex, "Investigation {Id} failed", run.Id);
+            }
+
             run.Status = InvestigationStatus.Failed;
             run.Error = ex is DomainException ? ex.Message : "The investigation failed unexpectedly. See server logs.";
             await StepAsync(run, "error", "Investigation failed", run.Error, "error", CancellationToken.None).ConfigureAwait(false);

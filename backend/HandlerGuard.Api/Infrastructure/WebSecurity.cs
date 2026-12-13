@@ -22,6 +22,9 @@ public static class WebSecurity
         "connect-src 'self'; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; " +
         "form-action 'self'; frame-ancestors 'none'";
 
+    /// <summary>All request bodies in this API are small JSON documents. Kestrel enforces the same limit for chunked bodies.</summary>
+    public const long MaxBodyBytes = 64 * 1024;
+
     public static IApplicationBuilder UseWebSecurity(this IApplicationBuilder app)
     {
         return app.Use(async (context, next) =>
@@ -34,6 +37,13 @@ public static class WebSecurity
             if (context.Request.Path.StartsWithSegments("/api"))
             {
                 headers["Cache-Control"] = "no-store";
+            }
+
+            if (context.Request.ContentLength > MaxBodyBytes)
+            {
+                context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+                await context.Response.WriteAsJsonAsync(new ProblemDetails { Status = StatusCodes.Status413PayloadTooLarge, Title = "Request body too large", Detail = $"The limit is {MaxBodyBytes} bytes." });
+                return;
             }
 
             if (IsStateChanging(context.Request.Method) && context.Request.Headers.TryGetValue("Origin", out var origin) && !IsTrustedOrigin(context, origin.ToString()))

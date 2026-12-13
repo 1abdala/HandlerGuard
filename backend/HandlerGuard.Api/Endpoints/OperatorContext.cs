@@ -1,3 +1,5 @@
+using HandlerGuard.Core.Common;
+
 namespace HandlerGuard.Api.Endpoints;
 
 /// <summary>
@@ -12,23 +14,13 @@ public static class OperatorContext
     public static string Require(HttpContext http, string? bodyOperator)
     {
         var header = http.Request.Headers[Header].ToString();
-        var name = !string.IsNullOrWhiteSpace(bodyOperator) ? bodyOperator : header;
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new HandlerGuard.Core.Common.ValidationException("Approving or rejecting a recovery requires an operator name.", "operator_required");
-        }
-
-        return name.Trim();
+        return OperatorName.Normalize(!string.IsNullOrWhiteSpace(bodyOperator) ? bodyOperator : header);
     }
 
+    /// <summary>For commands where a name is optional: falls back to "operator" when none is given, but a given name must be valid.</summary>
     public static string Name(HttpContext http, string? bodyOperator = null)
     {
-        if (!string.IsNullOrWhiteSpace(bodyOperator))
-        {
-            return bodyOperator.Trim();
-        }
-
-        var header = http.Request.Headers[Header].ToString();
-        return string.IsNullOrWhiteSpace(header) ? "operator" : header.Trim();
+        var supplied = !string.IsNullOrWhiteSpace(bodyOperator) ? bodyOperator : http.Request.Headers[Header].ToString();
+        return string.IsNullOrWhiteSpace(supplied) ? "operator" : OperatorName.Normalize(supplied);
     }
 }

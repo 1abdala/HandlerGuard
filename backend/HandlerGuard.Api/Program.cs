@@ -9,10 +9,14 @@ using HandlerGuard.Infrastructure;
 using HandlerGuard.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.FileProviders;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Every request body in this API is a few hundred bytes of JSON; refuse anything bigger instead of buffering 30 MB.
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = WebSecurity.MaxBodyBytes);
 
 // Environment variables such as HANDLERGUARD_Llm__Endpoint override appsettings.json (see .env.example).
 builder.Configuration.AddEnvironmentVariables(prefix: "HANDLERGUARD_");
@@ -31,6 +35,18 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+// Each investigation persists a full report with its tool timeline; cap how fast they can be started.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddFixedWindowLimiter(DiagnosticsEndpoints.RateLimitPolicy, w =>
+    {
+        w.PermitLimit = 30;
+        w.Window = TimeSpan.FromMinutes(1);
+        w.QueueLimit = 0;
+    });
+});
+
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>().Configure<IConfiguration>((o, config) =>
 {
@@ -44,6 +60,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages(); // empty 4xx/5xx responses (bad JSON, 404, 415) become RFC 7807 problem details
 app.UseWebSecurity();
 app.UseCors();
+app.UseRateLimiter();
 
 // Serve the built frontend from the same origin when it exists (single-process demo mode).
 var distPath = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, app.Configuration["Frontend:DistPath"] ?? "frontend/dist"));

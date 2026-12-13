@@ -31,7 +31,9 @@ public sealed partial class SimulationEngine
         _injected = new InjectedFaultState(type, SimTime, recoveryFailsOnce);
         _recoveryAttempts = 0;
         var def = FaultCatalog.Get(type);
-        Emit(EventType.FaultInjected, $"Fault scenario injected: {def.DisplayName}.", def.AffectedComponent);
+        // The scenario travels in the event itself: consumers (persistence) must not depend on the machine still having it injected
+        // when they handle the event, because an operator may withdraw it within the same publish interval.
+        Emit(EventType.FaultInjected, $"Fault scenario injected: {def.DisplayName}.", def.AffectedComponent, recoveryFailsOnce ? $"{type};failsOnce" : type.ToString());
     }
 
     /// <summary>

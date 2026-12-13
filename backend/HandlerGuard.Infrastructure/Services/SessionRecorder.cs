@@ -345,12 +345,14 @@ public sealed class SessionRecorder : IMachineEventHandler, IMachineSnapshotObse
 
     private async Task OnFaultInjectedAsync(MachineEvent e, MachineSnapshot snapshot, CancellationToken ct)
     {
-        if (SessionId is not { } sessionId || snapshot.InjectedFault is null)
+        if (SessionId is not { } sessionId || string.IsNullOrEmpty(e.Code))
         {
             return;
         }
 
-        var scenario = snapshot.InjectedFault.Type;
+        var parts = e.Code.Split(';');
+        var scenario = parts[0];
+        var failsOnce = parts.Contains("failsOnce");
         var component = FaultCatalog.TryParseFault(scenario, out var type) ? FaultCatalog.Get(type).AffectedComponent.ToString() : "Unknown";
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var record = new FaultEventRecord
@@ -359,7 +361,7 @@ public sealed class SessionRecorder : IMachineEventHandler, IMachineSnapshotObse
             Scenario = scenario,
             AffectedComponent = component,
             InjectedAt = e.Timestamp,
-            RecoveryFailsOnce = snapshot.InjectedFault.RecoveryFailsOnce,
+            RecoveryFailsOnce = failsOnce,
         };
         db.FaultEvents.Add(record);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);

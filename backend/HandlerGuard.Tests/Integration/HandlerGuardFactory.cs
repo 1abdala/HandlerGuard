@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 
 namespace HandlerGuard.Tests.Integration;
@@ -25,9 +26,17 @@ public sealed class HandlerGuardFactory : WebApplicationFactory<Program>
     /// <summary>Keep the SQLite file on dispose (used by restart/persistence tests).</summary>
     public bool KeepDatabase { get; set; }
 
+    /// <summary>Lets a test replace services (e.g. a proposer that fails) before the host is built.</summary>
+    public Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? ConfigureServices { get; set; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        if (ConfigureServices is not null)
+        {
+            builder.ConfigureTestServices(ConfigureServices);
+        }
+
         builder.ConfigureAppConfiguration((_, config) =>
         {
             var settings = new Dictionary<string, string?>

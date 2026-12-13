@@ -10,6 +10,8 @@ public sealed record RunDiagnosisRequest(string? Operator);
 
 public static class DiagnosticsEndpoints
 {
+    public const string RateLimitPolicy = "diagnosis";
+
     private static readonly (string Name, string Description)[] Tools =
     [
         ("GetMachineState", "Current state, mode, component statuses, counters"),
@@ -38,7 +40,7 @@ public static class DiagnosticsEndpoints
         {
             var run = service.Start(OperatorContext.Name(http, body?.Operator));
             return Results.Accepted($"/api/diagnostics/investigations/{run.Id}", DiagnosticAgent.ToView(run));
-        });
+        }).RequireRateLimiting(RateLimitPolicy);
 
         g.MapGet("/investigations/latest", (InvestigationService service) =>
             service.Latest() is { } run ? Results.Ok(DiagnosticAgent.ToView(run)) : Results.NoContent());

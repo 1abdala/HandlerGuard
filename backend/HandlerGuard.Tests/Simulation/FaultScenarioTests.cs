@@ -294,4 +294,20 @@ public class FaultScenarioTests
         Assert.Equal(FaultType.VacuumLeak, parsed);
         Assert.False(FaultCatalog.TryParseFault("explode", out _));
     }
+
+    [Theory]
+    [InlineData(FaultType.VacuumLeak, false, "VacuumLeak")]
+    [InlineData(FaultType.AxisDrift, true, "AxisDrift;failsOnce")]
+    public void The_fault_injected_event_carries_its_scenario_so_consumers_do_not_need_the_machine_to_still_have_it_injected(FaultType type, bool failsOnce, string expectedCode)
+    {
+        var engine = NewEngine(1);
+        Run(engine, 2);
+
+        engine.InjectFault(type, failsOnce);
+        engine.ClearInjectedFault(); // withdrawn before anyone processed the event
+
+        var injected = engine.Events.Single(e => e.Type == EventType.FaultInjected);
+        Assert.Equal(expectedCode, injected.Code);
+        Assert.Null(engine.InjectedFault);
+    }
 }

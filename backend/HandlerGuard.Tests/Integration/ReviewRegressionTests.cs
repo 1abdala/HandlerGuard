@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using static HandlerGuard.Tests.Integration.WorkflowTestKit;
 
 namespace HandlerGuard.Tests.Integration;
@@ -257,5 +258,103 @@ public class WebSecurityTests : IDisposable
 
         // The model request carries the key as a bearer token (that is its purpose) but it must never be in the prompt text.
         Assert.DoesNotContain(secret, string.Join("\n", llm.Requests.Select(r => r.ToJsonString())));
+    }
+}
+
+public class InvestigationRobustnessTests
+{
+    private sealed class ChangedUnderneathProposer : HandlerGuard.Core.Diagnostics.IRecoveryProposer
+    {
+        public Task<HandlerGuard.Core.Diagnostics.RecoveryProposalResult> ProposeAsync(HandlerGuard.Core.Diagnostics.ProposeRecoveryRequest request, CancellationToken ct = default) =>
+            throw new HandlerGuard.Core.Common.ConflictException("Recovery is only allowed while the machine is Faulted (current state: Recovering).", "machine_not_faulted");
+    }
+
+    [Fact]
+    public async Task If_the_machine_state_changes_before_the_proposal_is_created_the_investigation_still_completes_with_its_report()
+    {
+        using var factory = new HandlerGuardFactory
+        {
+            ConfigureServices = services =>
+            {
+                var existing = services.Where(d => d.ServiceType == typeof(HandlerGuard.Core.Diagnostics.IRecoveryProposer)).ToList();
+                foreach (var d in existing)
+                {
+                    services.Remove(d);
+                }
+
+                services.AddSingleton<HandlerGuard.Core.Diagnostics.IRecoveryProposer>(new ChangedUnderneathProposer());
+            },
+        };
+        var api = new ApiTestClient(factory.CreateClient());
+        await StartFast(api);
+        await FaultMachine(api, "AxisDrift");
+
+        var run = await Diagnose(api);
+
+        Assert.Equal("Completed", run.GetProperty("status").GetString());
+        Assert.Equal("axis_positioning_drift", run.GetProperty("report").GetProperty("report").GetProperty("rootCauseKey").GetString());
+        Assert.Equal(JsonValueKind.Null, run.GetProperty("proposal").ValueKind);
+        var step = run.GetProperty("steps").EnumerateArray().Last(s => s.GetProperty("kind").GetString() == "proposal");
+        Assert.Equal("error", step.GetProperty("status").GetString());
+        Assert.Contains("no longer", step.GetProperty("detail").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+}
+
+public class InputLimitTests : IDisposable
+{
+    private readonly HandlerGuardFactory _factory = new();
+
+    public void Dispose() => _factory.Dispose();
+
+    private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+
+    [Fact]
+    public async Task Oversized_or_control_character_operator_names_are_rejected_before_anything_is_stored()
+    {
+        var client = _factory.CreateClient();
+        var api = new ApiTestClient(client);
+        await StartFast(api);
+        await FaultMachine(api, "VisionTimeout");
+        var id = ProposalId(await Diagnose(api));
+
+        foreach (var bad in new[] { new string('a', 10_000), "line1\nFAKE LOG LINE", "tab\there", "\u001b[31mred" })
+        {
+            var approve = await client.PostAsync($"/api/recovery/proposals/{id}/approve", Json(new { action = "RestartVisionSystem", @operator = bad }));
+            var reject = await client.PostAsync($"/api/recovery/proposals/{id}/reject", Json(new { note = "x", @operator = bad }));
+            Assert.Equal(HttpStatusCode.BadRequest, approve.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, reject.StatusCode);
+            Assert.Contains("operator_invalid", await approve.Content.ReadAsStringAsync());
+        }
+
+        Assert.Equal("Pending", (await api.GetAsync($"/api/recovery/proposals/{id}")).GetProperty("status").GetString());
+        var audit = await api.GetAsync("/api/history/audit?limit=500");
+        Assert.DoesNotContain(audit.EnumerateArray(), a => (a.GetProperty("actor").GetString() ?? string.Empty).Length > 64);
+    }
+
+    [Fact]
+    public async Task Oversized_request_bodies_are_refused()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.PostAsync("/api/recovery/proposals/1/reject", Json(new { note = new string('x', 200_000), @operator = "bob" }));
+
+        Assert.Contains(response.StatusCode, new[] { HttpStatusCode.RequestEntityTooLarge });
+    }
+
+    [Fact]
+    public async Task Hammering_the_diagnosis_endpoint_is_rate_limited_so_it_cannot_fill_the_database_with_reports()
+    {
+        var client = _factory.CreateClient();
+        var api = new ApiTestClient(client);
+        await StartFast(api);
+
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 45; i++)
+        {
+            codes.Add((await client.PostAsync("/api/diagnostics/run", Json(new { }))).StatusCode);
+        }
+
+        Assert.Contains(HttpStatusCode.TooManyRequests, codes);
+        Assert.True(codes.Count(c => c == HttpStatusCode.Accepted) <= 30, "no more than 30 investigations may start per minute");
     }
 }
