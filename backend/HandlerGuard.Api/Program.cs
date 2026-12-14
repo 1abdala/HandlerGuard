@@ -26,6 +26,7 @@ builder.Services.Configure<SimulationOptions>(builder.Configuration.GetSection("
 builder.Services.AddSingleton<SimulationHost>();
 builder.Services.AddSingleton<IMachineController>(sp => sp.GetRequiredService<SimulationHost>());
 builder.Services.AddSingleton<IEngineAccessor>(sp => sp.GetRequiredService<SimulationHost>());
+builder.Services.AddSingleton<IEventPipeline>(sp => sp.GetRequiredService<SimulationHost>());
 builder.Services.AddSingleton<IDiagnosticDataSource>(sp => new EngineDiagnosticDataSource(sp.GetRequiredService<IEngineAccessor>(), sp.GetRequiredService<IPriorFaultStore>()));
 builder.Services.AddSingleton<IRealtimeNotifier, SignalRNotifier>();
 builder.Services.AddHostedService<SimulationBackgroundService>();

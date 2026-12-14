@@ -83,6 +83,18 @@ public sealed class SimulationBackgroundService : BackgroundService
     private async Task PublishAsync(CancellationToken ct)
     {
         var events = _host.DrainEvents();
+        try
+        {
+            await PublishCoreAsync(events, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _host.EndHandling(events.Count);
+        }
+    }
+
+    private async Task PublishCoreAsync(IReadOnlyList<MachineEvent> events, CancellationToken ct)
+    {
         var version = _host.Version;
         if (events.Count == 0 && version == _lastSentVersion)
         {

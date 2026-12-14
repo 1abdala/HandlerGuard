@@ -219,7 +219,14 @@ public sealed class SessionRecorder : IMachineEventHandler, IMachineSnapshotObse
         int id;
         lock (_gate)
         {
-            id = _sessionId!.Value;
+            // Callers check SessionId first, but that check and this lock are two separate steps: another path (a reset
+            // event, a shutdown) may close the session in between. Closing is idempotent: whoever takes the id closes it.
+            if (_sessionId is not { } openId)
+            {
+                return;
+            }
+
+            id = openId;
             _sessionId = null;
             _openFaultEventId = null;
             _window.Clear();

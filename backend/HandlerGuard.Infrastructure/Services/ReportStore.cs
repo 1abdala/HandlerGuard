@@ -37,9 +37,11 @@ public sealed class ReportStore
     private readonly IDbContextFactory<HandlerGuardDbContext> _factory;
     private readonly IMachineContext _context;
     private readonly IAuditLog _audit;
+    private readonly IEventPipeline? _events;
 
-    public ReportStore(IDbContextFactory<HandlerGuardDbContext> factory, IMachineContext context, IAuditLog audit)
+    public ReportStore(IDbContextFactory<HandlerGuardDbContext> factory, IMachineContext context, IAuditLog audit, IEventPipeline? events = null)
     {
+        _events = events;
         _factory = factory;
         _context = context;
         _audit = audit;
@@ -47,6 +49,15 @@ public sealed class ReportStore
 
     public async Task<StoredReport> SaveAsync(DiagnosticReport report, IReadOnlyList<AgentStep> steps, string mode, string narrativeSource, string? narrativeNote, string? model, CancellationToken ct = default)
     {
+        if (_events is not null)
+        {
+            // The report links to the open fault and its audit row must come after "MachineFaulted": let the recorder catch up.
+            if (!await _events.WaitUntilHandledAsync(TimeSpan.FromSeconds(15), ct).ConfigureAwait(false))
+            {
+                throw new ConflictException("The machine's event recorder is not keeping up, so the report cannot be linked to the fault yet. Try again.", "events_not_recorded");
+            }
+        }
+
         var sessionId = _context.SessionId ?? throw new ConflictException("No active machine session to attach the report to.", "no_session");
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var record = new DiagnosticReportRecord

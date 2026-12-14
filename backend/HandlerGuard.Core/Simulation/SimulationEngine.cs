@@ -244,7 +244,7 @@ public sealed partial class SimulationEngine
             CurrentStepLabel(),
             _sm.Current == MachineState.Recovering ? "Recovery" : _steps[_stepIndex].Id.ToString(),
             SimTime,
-            _startedAt + TimeSpan.FromSeconds(SimTime),
+            _clock(),
             SpeedMultiplier,
             _latest,
             new ArmSnapshot(_armX, _armZ, _vacuumCommand, _current is { Location: DeviceLocation.Gripper } ? _current.Id : null),
@@ -261,7 +261,12 @@ public sealed partial class SimulationEngine
 
     // ----- Helpers shared by partial files -----
 
-    private DateTimeOffset NowSim => _startedAt + TimeSpan.FromSeconds(SimTime);
+    /// <summary>
+    /// The time stamped on events and alarms: the real (server) clock at the moment the engine raises them, so it agrees with
+    /// the audit trail and the database. Simulated elapsed time is carried separately in every record as SimTime and is NOT a
+    /// clock time: above 1x speed it runs ahead of the wall clock.
+    /// </summary>
+    private DateTimeOffset NowSim => _clock();
 
     private void Emit(EventType type, string message, ComponentId? component = null, string? code = null)
     {

@@ -12,17 +12,23 @@ namespace HandlerGuard.Api.Services;
 /// Thread-safe owner of the single <see cref="SimulationEngine"/>. All access goes through one lock because the
 /// engine is not thread-safe; engine events are queued and dispatched later, outside the lock.
 /// </summary>
-public sealed class SimulationHost : IMachineController, IEngineAccessor
+public sealed class SimulationHost : IMachineController, IEngineAccessor, IEventPipeline
 {
     private readonly object _gate = new();
     private readonly SimulationEngine _engine;
     private readonly ConcurrentQueue<MachineEvent> _events = new();
     private long _version;
+    // Events raised by the engine and not yet fully handled. Counted when the event is RAISED (under the engine lock), so
+    // there is no instant at which an event exists but nothing says so: not between "raised" and "queued", not between
+    // "drained" and "handled".
+    private readonly object _pendingGate = new();
+    private int _pending;
+    private TaskCompletionSource _idle = CompletedSignal();
 
     public SimulationHost(IOptions<SimulationOptions> options, TimeProvider time)
     {
         _engine = new SimulationEngine(options.Value, () => time.GetUtcNow());
-        _engine.EventRaised += e => _events.Enqueue(e);
+        _engine.EventRaised += OnEngineEvent;
     }
 
     public long Version => Interlocked.Read(ref _version);
@@ -63,6 +69,61 @@ public sealed class SimulationHost : IMachineController, IEngineAccessor
         }
 
         return list;
+    }
+
+    /// <summary>Called by the background service once every handler has finished with <paramref name="count"/> drained events.</summary>
+    public void EndHandling(int count)
+    {
+        lock (_pendingGate)
+        {
+            _pending -= count;
+            if (_pending <= 0)
+            {
+                _pending = 0;
+                _idle.TrySetResult();
+            }
+        }
+    }
+
+    public async Task<bool> WaitUntilHandledAsync(TimeSpan timeout, CancellationToken ct = default)
+    {
+        Task idle;
+        lock (_pendingGate)
+        {
+            idle = _idle.Task;
+        }
+
+        try
+        {
+            await idle.WaitAsync(timeout, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private void OnEngineEvent(MachineEvent e)
+    {
+        lock (_pendingGate)
+        {
+            if (_pending == 0)
+            {
+                _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
+            _pending++;
+        }
+
+        _events.Enqueue(e);
+    }
+
+    private static TaskCompletionSource CompletedSignal()
+    {
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        tcs.SetResult();
+        return tcs;
     }
 
     public MachineSnapshot GetSnapshot() => Read(e => e.GetSnapshot());
