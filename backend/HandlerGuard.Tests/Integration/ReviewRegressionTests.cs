@@ -85,7 +85,12 @@ public class CrashRecoveryTests : IDisposable
 
     public void Dispose()
     {
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        // This test's database only: clearing every pool would break other test hosts running in parallel.
+        using (var own = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_db}"))
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearPool(own);
+        }
+
         foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
         {
             File.Delete(_db + suffix);

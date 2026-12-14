@@ -232,6 +232,7 @@ public class NormalOperationTests
         var ids = engine.Events.Select(e => e.Id).ToList();
         Assert.Equal(ids.OrderBy(x => x), ids);
         Assert.Equal(engine.Events.Select(e => e.SimTime).OrderBy(x => x), engine.Events.Select(e => e.SimTime));
-        Assert.All(engine.Events, e => Assert.Equal(Epoch + TimeSpan.FromSeconds(e.SimTime), e.Timestamp));
+        // Timestamps are clock times taken from the injected (wall) clock, never derived from simulated elapsed time.
+        Assert.All(engine.Events, e => Assert.Equal(Epoch, e.Timestamp));
     }
 }

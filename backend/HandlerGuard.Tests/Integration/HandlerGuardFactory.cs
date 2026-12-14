@@ -59,7 +59,12 @@ public sealed class HandlerGuardFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing && !KeepDatabase)
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            // Only THIS database's pool: ClearAllPools() would also tear down the connections of every other test host that is
+            // running in parallel (and may be in the middle of its own shutdown).
+            using (var own = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabasePath}"))
+            {
+                Microsoft.Data.Sqlite.SqliteConnection.ClearPool(own);
+            }
             foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
             {
                 try

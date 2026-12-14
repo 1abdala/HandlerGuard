@@ -10,7 +10,12 @@ public class PersistenceTests : IDisposable
 
     public void Dispose()
     {
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        // This test's database only: clearing every pool would break other test hosts running in parallel.
+        using (var own = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_db}"))
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearPool(own);
+        }
+
         foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
         {
             File.Delete(_db + suffix);
@@ -43,7 +48,13 @@ public class PersistenceTests : IDisposable
 
         var sessions = await after.GetAsync("/api/history/sessions");
         var s1 = sessions.EnumerateArray().Single(s => s.GetProperty("id").GetInt32() == 1);
-        Assert.Equal("shutdown", s1.GetProperty("endReason").GetString());
+        var endReason = s1.GetProperty("endReason").GetString();
+        if (endReason != "shutdown")
+        {
+            var trail = await after.GetAsync("/api/history/audit?sessionId=1&limit=500");
+            var lines = trail.EnumerateArray().Reverse().Select(e => $"{e.GetProperty("id").GetInt32()} {e.GetProperty("timestamp").GetDateTimeOffset():HH:mm:ss.fff} {e.GetProperty("action").GetString()} {e.GetProperty("details").GetString()}");
+            Assert.Fail($"session 1 ended as '{endReason}', expected 'shutdown'. Audit trail:\n{string.Join("\n", lines)}");
+        }
         Assert.NotEqual(System.Text.Json.JsonValueKind.Null, s1.GetProperty("endedAt").ValueKind);
         Assert.Equal(1, s1.GetProperty("faultCount").GetInt32());
         Assert.True(s1.GetProperty("processed").GetInt32() > 0);
