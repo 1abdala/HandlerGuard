@@ -105,6 +105,11 @@ test.describe('3D scene during every fault scenario', () => {
         await expect(rows.first()).toHaveClass(/alarm-fault/)
       }
       await expect(rows.first().getByTestId('alarm-state')).toHaveText('Active')
+      // "raised" is a real clock time (not simulated time, which runs ahead at 8x): just now, never in the future
+      const raisedAt = Date.parse((await rows.first().locator('time').getAttribute('datetime')) ?? '')
+      expect(Date.now() - raisedAt).toBeGreaterThanOrEqual(-2_000)
+      expect(Date.now() - raisedAt).toBeLessThan(150_000)
+      await expect(rows.first().getByTestId('alarm-sim')).toContainText('sim ')
       await page.getByRole('tab', { name: 'Telemetry' }).click()
       await page.screenshot({ path: `${SHOTS}/scene-${sc.fault.toLowerCase()}-faulted.png` })
 

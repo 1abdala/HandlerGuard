@@ -13,7 +13,12 @@ export function EventLog() {
         <ul>
           {recent.map((e) => (
             <li key={`${e.id}-${e.simTime}`} className={`ev ev-${e.type}`}>
-              <time>{formatTime(e.timestamp)}</time>
+              <time
+                dateTime={e.timestamp}
+                title={`Wall-clock time recorded by the server. Simulated time: ${e.simTime.toFixed(1)} s`}
+              >
+                {formatTime(e.timestamp)}
+              </time>
               <span className="ev-type">{e.type}</span>
               <span className="ev-msg">{e.message}</span>
             </li>

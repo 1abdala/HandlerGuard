@@ -308,6 +308,20 @@ describe('Alarm monitoring', () => {
     expect(screen.getByTestId('alarm-summary')).toHaveTextContent('1 fault · 1 warning')
   })
 
+  it('shows the server wall-clock time the alarm was raised and keeps simulated time as a separate, labelled value', () => {
+    const a = makeAlarm({ raisedAt: '2026-01-01T08:15:30Z', raisedAtSimTime: 612 })
+    useMachineStore.setState({ view: makeSnapshot({ activeAlarms: [a] }), alarmHistory: [a] })
+    render(<AlarmPanel />)
+
+    const row = screen.getByTestId('alarm-row')
+    expect(row.querySelector('time')).toHaveAttribute('datetime', '2026-01-01T08:15:30Z')
+    expect(within(row).getByTestId('alarm-sim')).toHaveTextContent('sim 612 s')
+    expect(within(row).getByTestId('alarm-sim')).toHaveAttribute(
+      'title',
+      expect.stringContaining('not a clock time'),
+    )
+  })
+
   it('prioritise never mutates its input and keeps newest first within a severity', () => {
     const a = makeAlarm({ id: 1, severity: 'Warning', raisedAt: '2026-01-01T08:00:01Z' })
     const b = makeAlarm({ id: 2, severity: 'Warning', raisedAt: '2026-01-01T08:00:05Z' })

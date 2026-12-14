@@ -1275,3 +1275,7 @@ select:disabled {
     gap: 8px;
   }
 }
+.alarm-sim {
+  color: var(--muted);
+  font-size: 11px;
+}

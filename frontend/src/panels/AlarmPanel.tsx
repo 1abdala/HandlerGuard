@@ -22,7 +22,17 @@ function AlarmRow({ alarm }: { alarm: AlarmInfo }) {
         {alarm.active ? 'Active' : 'Cleared'}
       </span>
       <span className="alarm-comp">{COMPONENT_LABEL[alarm.component]}</span>
-      <span className="alarm-time">raised {formatTime(alarm.raisedAt)}</span>
+      <span className="alarm-time">
+        raised <time dateTime={alarm.raisedAt}>{formatTime(alarm.raisedAt)}</time>
+        <span
+          className="alarm-sim"
+          data-testid="alarm-sim"
+          title="Simulated machine time since the run started. It is not a clock time: above 1× speed it runs ahead of the wall clock."
+        >
+          {' '}
+          · sim {alarm.raisedAtSimTime.toFixed(0)} s
+        </span>
+      </span>
       <span className="alarm-msg">{alarm.message}</span>
       {!alarm.active && (
         <span className="alarm-cleared">
