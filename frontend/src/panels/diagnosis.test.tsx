@@ -100,6 +100,38 @@ describe('DiagnosisPanel', () => {
     expect(screen.getByTestId('approve-btn')).toBeEnabled()
   })
 
+  it('keeps the evidence source and description in separate cells, without the event-log row class', () => {
+    useAgentStore.setState({ investigation: makeInvestigation(), proposals: [] })
+    render(<DiagnosisPanel />)
+
+    const rows = document.querySelectorAll('.evidence li')
+    expect(rows).toHaveLength(2) // supporting + ruled out
+    for (const row of rows) {
+      expect(row).not.toHaveClass('ev')
+      expect(row.children).toHaveLength(2)
+      expect(row.children[0]).toHaveTextContent(/^CompareWithBaseline$/)
+      expect(row.children[1]).not.toHaveTextContent('CompareWithBaseline')
+    }
+  })
+
+  it.each([
+    ['supporting', 'supports', 'report-evidence'],
+    ['ruled out / context', 'ruled_out', 'report-context'],
+  ])('marks every %s evidence row with its own severity', (_, supports, testId) => {
+    const inv = makeInvestigation()
+    const item = inv.report!.report.evidence[0]
+    inv.report!.report.evidence = ['Info', 'Warning', 'Fault'].map((severity) => ({
+      ...item,
+      severity,
+      supports,
+    }))
+    useAgentStore.setState({ investigation: inv, proposals: [] })
+    render(<DiagnosisPanel />)
+
+    const rows = Array.from(screen.getByTestId(testId).children)
+    expect(rows.map((r) => r.className)).toEqual(['ev-info', 'ev-warning', 'ev-fault'])
+  })
+
   it('shows that the report was produced by an LLM when it was', () => {
     const inv = makeInvestigation()
     inv.report!.mode = 'LlmAssisted'

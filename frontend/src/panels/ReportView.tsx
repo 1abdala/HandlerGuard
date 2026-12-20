@@ -1,5 +1,6 @@
 import { COMPONENT_LABEL } from '../scenes/layout'
-import type { StoredReport } from '../types/diagnostics'
+import type { AlarmView, EvidenceItem, StoredReport } from '../types/diagnostics'
+import { groupAlarms } from './alarmGroups'
 
 const VERDICT_LABEL: Record<string, string> = {
   FaultIdentified: 'Fault identified',
@@ -17,6 +18,58 @@ const verdictClass = (v: string) =>
       : v === 'NoFaultDetected'
         ? 'chip-ok'
         : ''
+
+/** One row per item: source | observation, with the left border coloured by severity (neutral unless warning or fault). */
+function EvidenceList({ items, testId }: { items: EvidenceItem[]; testId: string }) {
+  return (
+    <ul className="evidence" data-testid={testId}>
+      {items.map((e, i) => (
+        <li key={i} className={`ev-${e.severity.toLowerCase()}`}>
+          <span className="ev-src">{e.source}</span> <span className="ev-text">{e.observation}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const occurrenceText = (a: AlarmView) =>
+  `${COMPONENT_LABEL[a.component]} · sim ${a.raisedAtSimTime.toFixed(1)} s · ${a.message}`
+
+/** One chip per distinct alarm with a count for repeats; each occurrence stays listed below with its own details. */
+function RelevantAlarms({ alarms }: { alarms: AlarmView[] }) {
+  const groups = groupAlarms(alarms)
+  return (
+    <section>
+      <h3>Relevant alarms</h3>
+      <ul className="chips" data-testid="report-alarms">
+        {groups.map((g) => (
+          <li
+            key={g.key}
+            className={`chip chip-${g.severity === 'Fault' ? 'fault' : 'warn'}`}
+            title={g.occurrences.map(occurrenceText).join('\n')}
+            data-count={g.occurrences.length}
+          >
+            {g.code}
+            {g.ambiguous && ` · ${COMPONENT_LABEL[g.component]}`}
+            {g.occurrences.length > 1 && <b className="chip-count"> ×{g.occurrences.length}</b>}
+          </li>
+        ))}
+      </ul>
+      {groups.length < alarms.length && (
+        <details className="alarm-occurrences">
+          <summary className="muted">All occurrences ({alarms.length})</summary>
+          <ul className="evidence" data-testid="report-alarm-occurrences">
+            {alarms.map((a) => (
+              <li key={a.id} className={`ev-${a.severity.toLowerCase()}`}>
+                <span className="ev-src">{a.code}</span> <span className="ev-text">{occurrenceText(a)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}
 
 /** Diagnostic report: issue, root cause, confidence, supporting evidence, alarms and recommended actions. */
 export function ReportView({
@@ -99,44 +152,17 @@ export function ReportView({
         {supporting.length === 0 ? (
           <p className="empty">No supporting measurements.</p>
         ) : (
-          <ul className="evidence" data-testid="report-evidence">
-            {supporting.map((e, i) => (
-              <li key={i} className={`ev ev-${e.severity.toLowerCase()}`}>
-                <span className="ev-src">{e.source}</span> {e.observation}
-              </li>
-            ))}
-          </ul>
+          <EvidenceList items={supporting} testId="report-evidence" />
         )}
         {other.length > 0 && (
           <details>
             <summary className="muted">Ruled out / context ({other.length})</summary>
-            <ul className="evidence">
-              {other.map((e, i) => (
-                <li key={i} className="ev ev-normal">
-                  <span className="ev-src">{e.source}</span> {e.observation}
-                </li>
-              ))}
-            </ul>
+            <EvidenceList items={other} testId="report-context" />
           </details>
         )}
       </section>
 
-      {r.relevantAlarms.length > 0 && (
-        <section>
-          <h3>Relevant alarms</h3>
-          <ul className="chips" data-testid="report-alarms">
-            {r.relevantAlarms.map((a) => (
-              <li
-                key={a.id}
-                className={`chip chip-${a.severity === 'Fault' ? 'fault' : 'warn'}`}
-                title={a.message}
-              >
-                {a.code}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {r.relevantAlarms.length > 0 && <RelevantAlarms alarms={r.relevantAlarms} />}
 
       {showRecommendations && r.recommendedActions.length > 0 && (
         <section>

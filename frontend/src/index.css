@@ -971,10 +971,34 @@ select:disabled {
   margin-bottom: 3px;
   line-height: 1.4;
 }
-.ev-warning {
+/* Source | observation. Stacks on the width of the list itself, because the side panel is much narrower than
+   the window. Not `.ev`: that is the three-column row of the machine event log. */
+.evidence {
+  container-type: inline-size;
+}
+.evidence li {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: baseline;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line-2);
+}
+.ev-src,
+.ev-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 300px) {
+  .evidence li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Scoped to the list: a lone class would lose to the neutral border of `.evidence li`. */
+.evidence .ev-warning {
   border-left-color: var(--warn);
 }
-.ev-fault {
+.evidence .ev-fault {
   border-left-color: var(--fault);
 }
 .ev-src {
@@ -993,6 +1017,12 @@ select:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+}
+.chip-count {
+  white-space: pre;
+}
+.alarm-occurrences {
+  margin-top: 8px;
 }
 .proposal {
   border: 1px solid var(--line);

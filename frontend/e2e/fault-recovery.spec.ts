@@ -50,6 +50,13 @@ test.describe('fault diagnosis and approved recovery', () => {
     await expect(page.getByTestId('report-verdict')).toHaveText('Fault identified')
     await expect(page.getByTestId('report-evidence')).toContainText('kPa')
     await expect(page.getByTestId('report-alarms')).toContainText('VAC')
+    // Repeated alarms share a chip, but the counts add up to every occurrence the stored report holds.
+    const stored = await (await request.get('/api/diagnostics/investigations/latest')).json()
+    const counts = await page
+      .getByTestId('report-alarms')
+      .locator('li')
+      .evaluateAll((chips) => chips.map((c) => Number(c.getAttribute('data-count'))))
+    expect(counts.reduce((sum, n) => sum + n, 0)).toBe(stored.report.report.relevantAlarms.length)
     await expect(page.getByTestId('report-explanation')).not.toBeEmpty()
     const toolSteps = page.locator('[data-testid="agent-step"][data-kind="tool"]')
     expect(await toolSteps.count()).toBeGreaterThanOrEqual(6)
