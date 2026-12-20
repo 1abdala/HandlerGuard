@@ -8,5 +8,6 @@ try {
     Push-Location "$root\frontend"
     try { npm run dev } finally { Pop-Location }
 } finally {
-    if (-not $api.HasExited) { Stop-Process -Id $api.Id -Force }
+    # `dotnet run` starts the API as a child process; stopping only the parent would leave the API holding port 5080.
+    if (-not $api.HasExited) { & taskkill.exe /PID $api.Id /T /F 2>$null | Out-Null }
 }

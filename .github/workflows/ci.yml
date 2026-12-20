@@ -148,6 +148,24 @@ jobs:
             Write-Host "::error title=smoke.ps1 failed::$tail"
             exit 1
           }
+      # What a new user does: a fresh clone, in a folder whose path contains spaces, with nothing prepared by hand.
+      - name: Fresh clone in a path with spaces - setup.ps1 then smoke.ps1 (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'first run test\HandlerGuard'
+          git clone --quiet "$env:GITHUB_WORKSPACE" $dir
+          if ($LASTEXITCODE) { throw 'git clone failed' }
+          Set-Location $dir
+          Write-Host "Fresh clone at: $dir (HEAD $(git rev-parse --short HEAD))"
+          .\scripts\setup.ps1
+          $log = Join-Path $env:RUNNER_TEMP 'fresh-clone-smoke.log'
+          .\scripts\smoke.ps1 *>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE) {
+            $tail = (Get-Content $log | Where-Object { $_.Trim() } | Select-Object -Last 40 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }) -join '%0A'
+            Write-Host "::error title=fresh-clone smoke.ps1 failed::$tail"
+            exit 1
+          }
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

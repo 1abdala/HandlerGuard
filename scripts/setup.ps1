@@ -14,7 +14,10 @@ Require npm    'npm ships with Node.js.'
 
 $dotnet = [version](dotnet --version).Split('-')[0]
 if ($dotnet.Major -lt 10) { throw ".NET SDK 10 or newer is required (found $dotnet)." }
-if ([int](node -p "process.versions.node.split('.')[0]") -lt 20) { throw 'Node.js 20 or newer is required.' }
+# The frontend toolchain (Vite 8) needs Node 20.19+ or 22.12+; Node 22 LTS is what CI uses.
+$node = [version](node -p 'process.versions.node')
+$nodeOk = ($node.Major -eq 20 -and $node.Minor -ge 19) -or ($node.Major -eq 22 -and $node.Minor -ge 12) -or ($node.Major -gt 22)
+if (-not $nodeOk) { throw "Node.js 20.19+ or 22.12+ is required (found $node). Install Node.js 22 LTS: https://nodejs.org" }
 
 Write-Host '==> Restoring backend packages' -ForegroundColor Cyan
 dotnet restore "$root\backend\HandlerGuard.sln"
@@ -27,6 +30,8 @@ try {
     if ($LASTEXITCODE) { throw 'npm ci failed' }
     Write-Host '==> Installing the Playwright browser (only needed for end-to-end tests)' -ForegroundColor Cyan
     npx playwright install chromium
+    # Only the end-to-end tests need the browser, so a failure here must not stop the setup, but it must not be silent either.
+    if ($LASTEXITCODE) { Write-Warning 'The Playwright browser could not be installed. The app runs without it; to run the end-to-end tests, retry later with: cd frontend; npx playwright install chromium' }
 } finally { Pop-Location }
 
 Write-Host 'Setup complete. Start the app with .\scripts\run.ps1' -ForegroundColor Green

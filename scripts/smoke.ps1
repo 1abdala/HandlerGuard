@@ -39,7 +39,7 @@ function WaitFor($what, [scriptblock]$cond, $seconds) {
 
 Write-Host "Starting scripts\run.ps1 with $shell" -ForegroundColor Cyan
 $proc = Start-Process -FilePath $shell -PassThru -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err `
-    -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$root\scripts\run.ps1", '-NoBrowser'
+    -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$root\scripts\run.ps1`"", '-NoBrowser'
 try {
     WaitFor 'the API to answer /api/health' { (Api 'Get' '/api/health').status -eq 'ok' } $TimeoutSec
     $health = Api 'Get' '/api/health'
