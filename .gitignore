@@ -14,6 +14,7 @@ coverage/
 *.tsbuildinfo
 playwright-report/
 test-results/
+artifacts/
 # Local config / secrets
 .env
 .env.local

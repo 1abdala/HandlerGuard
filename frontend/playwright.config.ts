@@ -9,6 +9,7 @@ const PORT = Number(process.env.E2E_PORT ?? 5090)
 process.env.E2E_DB_DIR ??= join(tmpdir(), `handlerguard-e2e-${Date.now()}`)
 const dbDir = process.env.E2E_DB_DIR
 mkdirSync(dbDir, { recursive: true })
+const OUT = '../artifacts/test-output'
 
 /**
  * End-to-end tests run against the real backend (serving the built frontend) with a throw-away SQLite file.
@@ -21,7 +22,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  outputDir: `${OUT}/playwright-results`,
+  reporter: [['list'], ['html', { open: 'never', outputFolder: `${OUT}/playwright-report` }]],
   use: {
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1600, height: 900 },

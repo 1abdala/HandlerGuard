@@ -218,6 +218,28 @@ The data folder is the same as on Windows (`backend/HandlerGuard.Api/data`). `sc
 | Frontend build | The production bundle that the backend serves. |
 | Playwright end-to-end | The real workflow in a browser against the real backend (see below). |
 
+### Test output and published results
+
+The tests write everything they generate to `artifacts/test-output/` (ignored by git), never to `docs/`:
+
+| Folder | Content |
+| --- | --- |
+| `evaluation/` | Reports of both evaluation benchmarks. |
+| `screenshots/` | Screenshots taken by the Playwright tests. |
+| `playwright-report/`, `playwright-results/` | HTML report (open it with `npx playwright show-report ..\artifacts\test-output\playwright-report` from `frontend`), and traces of failed tests. |
+
+`test-all` also compares `docs/screenshots` and `docs/evaluation` before and after the run and fails if anything in them
+changed. To publish new results on purpose, run the separate script. It runs the generating tests, warns, asks for
+confirmation and only then replaces the files of the same name in `docs/`; if a test fails, nothing is replaced.
+
+```powershell
+.\scripts\generate-docs-artifacts.ps1                  # evaluation reports and screenshots
+.\scripts\generate-docs-artifacts.ps1 -Only Evaluation # or -Only Screenshots
+.\scripts\generate-docs-artifacts.ps1 -Destination C:\temp\preview   # write somewhere else and leave docs alone
+```
+
+The README tables are copied by hand, so check them after publishing new evaluation reports.
+
 ### End-to-end tests
 
 The Playwright tests start the real backend on port **5090** with a throw-away database and drive the built UI: normal

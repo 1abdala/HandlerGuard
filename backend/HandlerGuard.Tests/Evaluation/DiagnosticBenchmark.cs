@@ -64,7 +64,8 @@ public sealed record BenchmarkSummary(
 
 /// <summary>
 /// Reproducible evaluation of the diagnostic stack. Every scenario is a seeded simulation, so results are identical
-/// across runs. Results are written to docs/evaluation/ and the numbers in the README are copied from there.
+/// across runs. Results are written to <see cref="EvaluationOutput"/>; the published copy in docs/evaluation/ (and the README numbers
+/// taken from it) only changes when scripts/generate-docs-artifacts.ps1 is run.
 /// </summary>
 public class DiagnosticBenchmark
 {
@@ -351,8 +352,7 @@ public class DiagnosticBenchmark
 
     private static void Write(List<ScenarioResult> results, BenchmarkSummary s)
     {
-        var dir = Environment.GetEnvironmentVariable("HG_EVAL_OUT") ?? FindDocsDir();
-        Directory.CreateDirectory(dir);
+        var dir = EvaluationOutput.CreateDirectory();
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
         File.WriteAllText(Path.Combine(dir, "benchmark-results.json"), JsonSerializer.Serialize(new { summary = s, scenarios = results }, options));
 
@@ -389,16 +389,5 @@ public class DiagnosticBenchmark
         md.AppendLine("- The scenarios come from the same simulator the rules were developed against. High scores show the rules and the simulator agree and that safety gates hold; they are **not** evidence of generalisation to real equipment.");
         md.AppendLine("- Only the deterministic path is scored here. LLM narratives are covered by integration tests with a mock OpenAI-compatible server (grounding validator, tool-abuse, timeouts); no real LLM was available, so LLM quality is not measured.");
         File.WriteAllText(Path.Combine(dir, "benchmark-results.md"), md.ToString());
-    }
-
-    private static string FindDocsDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "docs")))
-        {
-            dir = dir.Parent;
-        }
-
-        return Path.Combine(dir?.FullName ?? Path.GetTempPath(), "docs", "evaluation");
     }
 }

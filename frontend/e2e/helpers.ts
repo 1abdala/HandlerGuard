@@ -3,7 +3,15 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const SHOTS = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'docs', 'screenshots')
+/** Never docs/: scripts/generate-docs-artifacts.ps1 is the only thing that publishes screenshots there. */
+export const SHOTS = join(
+  fileURLToPath(new URL('.', import.meta.url)),
+  '..',
+  '..',
+  'artifacts',
+  'test-output',
+  'screenshots',
+)
 mkdirSync(SHOTS, { recursive: true })
 
 /** Collects console errors and uncaught page errors so a test can assert the app ran clean. */

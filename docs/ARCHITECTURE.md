@@ -148,10 +148,12 @@ SignalR connection), `store/` (Zustand: snapshot, rolling telemetry buffer, alar
 - **xUnit**: state machine, engine determinism, each fault, alarms, tools, rules, recovery policy,
   persistence (incl. restart), API integration through `WebApplicationFactory`, mock OpenAI server for the
   Semantic Kernel path.
-- **Evaluation harness** (xUnit category `Evaluation`): ≥30 scenarios; writes `docs/evaluation/benchmark-results.{md,json}`.
+- **Evaluation harness** (xUnit category `Evaluation`): ≥30 scenarios; writes its reports to `artifacts/test-output/evaluation`;
+  `scripts/generate-docs-artifacts.ps1` publishes them to `docs/evaluation`.
 - **Vitest**: panels, store, SignalR connection handling, approval interactions.
 - **Playwright**: full workflow (inject vacuum leak → diagnose → reject → repeat → approve → recovered →
-  history), console-error check, screenshots for docs.
+  history), console-error check, screenshots in `artifacts/test-output/screenshots`
+  (published to `docs/screenshots` only by the same script).
 - **Static**: `dotnet build -warnaserror` with analyzers, `dotnet format --verify-no-changes`, `tsc --noEmit`,
   ESLint, Prettier check.
 

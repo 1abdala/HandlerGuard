@@ -12,8 +12,8 @@ namespace HandlerGuard.Tests.Evaluation;
 /// <summary>
 /// The main benchmark uses seeds and parameters the rules were developed against. This one asks a harder question:
 /// do the rules still work on seeds they have never seen, with 3x sensor noise, and with fault ramps much slower or
-/// faster than the ones used during tuning? Results are written to docs/evaluation/robustness-results.md. The test
-/// only asserts the safety-relevant floor (never a confident wrong cause, never a false alarm on a healthy machine);
+/// faster than the ones used during tuning? Results are written to robustness-results.md in <see cref="EvaluationOutput"/>.
+/// The test only asserts the safety-relevant floor (never a confident wrong cause, never a false alarm on a healthy machine);
 /// the accuracy numbers are reported, not forced.
 /// </summary>
 public class RobustnessBenchmark
@@ -112,8 +112,8 @@ public class RobustnessBenchmark
         Write(rows, correct, abstained, wrong, healthy, falsePositives, lookupTotal, lookupFault, lookupFirstAlarm);
 
         // Safety floor. Accuracy (correct/abstained) is reported, not asserted.
-        Assert.True(wrong == 0, $"confidently wrong diagnoses: {wrong}; see docs/evaluation/robustness-results.md");
-        Assert.True(falsePositives == 0, $"false positives on healthy machines: {falsePositives}; see docs/evaluation/robustness-results.md");
+        Assert.True(wrong == 0, $"confidently wrong diagnoses: {wrong}; see robustness-results.md in {EvaluationOutput.Directory}");
+        Assert.True(falsePositives == 0, $"false positives on healthy machines: {falsePositives}; see robustness-results.md in {EvaluationOutput.Directory}");
     }
 
     /// <summary>Trivial baseline: name the cause from alarm codes alone, with no telemetry analysis.</summary>
@@ -170,19 +170,7 @@ public class RobustnessBenchmark
 
         md.AppendLine();
         md.AppendLine("Scope: still the same simulator family. This measures sensitivity of the rules to noise, seeds and ramp speed; it is not validation on real equipment data.");
-        var dir = Environment.GetEnvironmentVariable("HG_EVAL_OUT") ?? FindDocsDir();
-        Directory.CreateDirectory(dir);
+        var dir = EvaluationOutput.CreateDirectory();
         File.WriteAllText(Path.Combine(dir, "robustness-results.md"), md.ToString());
-    }
-
-    private static string FindDocsDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "docs")))
-        {
-            dir = dir.Parent;
-        }
-
-        return Path.Combine(dir?.FullName ?? Path.GetTempPath(), "docs", "evaluation");
     }
 }
