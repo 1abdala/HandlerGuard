@@ -52,14 +52,16 @@ Legend: `[x]` done and verified by a real run · `[~]` partly done · `[ ]` not 
 - [x] EF Core entities and migration, History tab, restart persistence tests (data survive restart; crashed sessions closed as interrupted)
 
 ## Phase 9 — Testing & evaluation
-- [x] Backend 276 xUnit, frontend 58 Vitest, 8 Playwright, all passing in `scripts/test-all.sh`
-- [x] 3D visual refresh (branch `review/3d-twin-visual-refresh`): rebuilt machine model, light studio, quality tiers, fitted overview camera; frontend 95 Vitest, 11 Playwright (3 new: every fault scenario in the 3D scene), see `docs/3D-TWIN.md`
+- [x] Backend 506 xUnit, frontend 114 Vitest, 11 Playwright, all passing in `scripts/test-all.sh` (counts at the time of the 3D-refresh merge; CI reruns them on every push)
+- [x] 3D visual refresh (merged from `review/3d-twin-visual-refresh`): rebuilt machine model, light studio, quality tiers, fitted overview camera, every fault scenario checked in the 3D scene; see `docs/3D-TWIN.md`
 - [x] 71-scenario benchmark with recorded results (docs/evaluation); caveat: same-simulator scenarios
+- [x] Robustness benchmark: 120 faulted runs on unseen seeds / noise / ramp rates (120/120 correct) and 240 healthy snapshots (0 false positives), plus a trivial alarm-lookup baseline for honesty (docs/evaluation/robustness-results.md)
 
 ## Phase 10 — Final QA
 - [x] Clean-start run from an empty database over REST: health, UI served, fault → diagnosis → blocked unsafe approvals (400) → approval → recovery → restart → history/audit intact; no error-level log entries
 - [x] Browser console errors asserted empty in E2E
-- [ ] Windows PowerShell scripts not executed (no Windows/pwsh available)
+- [x] Windows PowerShell scripts pass the Windows CI job (windows-latest): parse checks on Windows PowerShell 5.1 and PowerShell 7, PSScriptAnalyzer, `setup.ps1` (5.1), `test-all.ps1 -SkipE2E` (7), Playwright, `smoke.ps1` (5.1) and a fresh clone in a path with spaces
+- [ ] Not yet run by the project owner on a personal Windows machine
 
 ## Phase 11 — Docs & demo
 - [x] README (with real benchmark numbers, limits), ARCHITECTURE with Mermaid diagrams, `.env.example`, demo procedure, PowerShell scripts, real screenshots from E2E runs
