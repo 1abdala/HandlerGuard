@@ -18,9 +18,9 @@ persisted and auditable.
 > equipment, and it has not been validated against any. It is also not an autonomous maintenance system: a person
 > decides every recovery.
 
-![3D twin, overview](docs/screenshots/3d-refresh/after-overview.png)
+![3D twin during a test, overview](docs/screenshots/overview-gpu.png)
 
-*The refreshed 3D twin (captured with a software renderer, so without shadows and reflections).*
+*The 3D twin while a device is being tested (high quality, rendered on a laptop GPU).*
 
 ![Faulted machine and diagnosis](docs/screenshots/e2e-2-diagnosis.png)
 
