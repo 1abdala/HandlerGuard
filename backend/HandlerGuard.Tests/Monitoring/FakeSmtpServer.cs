@@ -1,5 +1,8 @@
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using MimeKit;
 
@@ -26,6 +29,12 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     public string? RefuseRecipient { get; init; }
 
     public bool RefuseLogin { get; init; }
+
+    /// <summary>Hangs up when the client tries to log in.</summary>
+    public bool DropOnLogin { get; init; }
+
+    /// <summary>Offers STARTTLS with this certificate.</summary>
+    public X509Certificate2? Certificate { get; init; }
 
     public int Connections => _connections;
 
@@ -70,8 +79,8 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
         using var _ = client;
         try
         {
-            using var reader = new StreamReader(client.GetStream(), Encoding.UTF8);
-            await using var writer = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { NewLine = "\r\n", AutoFlush = true };
+            var reader = new StreamReader(client.GetStream(), Encoding.UTF8);
+            var writer = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { NewLine = "\r\n", AutoFlush = true };
             await writer.WriteLineAsync("220 fake");
             while (await reader.ReadLineAsync(_stop.Token) is { } line)
             {
@@ -80,8 +89,22 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
                 {
                     case "EHLO":
                         await writer.WriteLineAsync("250-fake");
+                        if (Certificate is not null)
+                        {
+                            await writer.WriteLineAsync("250-STARTTLS");
+                        }
+
                         await writer.WriteLineAsync("250 AUTH PLAIN");
                         break;
+                    case "STARTTLS":
+                        await writer.WriteLineAsync("220 go");
+                        var tls = new SslStream(client.GetStream());
+                        await tls.AuthenticateAsServerAsync(Certificate!);
+                        reader = new StreamReader(tls, Encoding.UTF8);
+                        writer = new StreamWriter(tls, new UTF8Encoding(false)) { NewLine = "\r\n", AutoFlush = true };
+                        break;
+                    case "AUTH" when DropOnLogin:
+                        return;
                     case "AUTH":
                         await writer.WriteLineAsync(RefuseLogin ? $"535 bad credentials {line}" : "235 ok");
                         break;
@@ -112,7 +135,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or AuthenticationException)
         {
             // The client went away.
         }

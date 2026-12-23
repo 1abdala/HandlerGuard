@@ -13,6 +13,11 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.FileProviders;
 using System.Text.Json.Serialization;
 
+if (args.Contains(EmailTestCommand.Argument))
+{
+    return await EmailTestCommand.RunAsync();
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Every request body in this API is a few hundred bytes of JSON; refuse anything bigger instead of buffering 30 MB.
@@ -106,6 +111,8 @@ catch (IOException ex) when (ex.Message.Contains("address already in use", Strin
     Console.Error.WriteLine("Cannot start: the port is already in use. Stop the other HandlerGuard instance or set HANDLERGUARD_Urls to a free port.");
     Environment.ExitCode = 98;
 }
+
+return Environment.ExitCode;
 
 /// <summary>Marker so integration tests can use WebApplicationFactory&lt;Program&gt;.</summary>
 public partial class Program;

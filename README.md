@@ -366,6 +366,15 @@ $env:HANDLERGUARD_Email__From     = '<your address>'
 $env:HANDLERGUARD_Email__To       = '<where to send>'
 ```
 
+Send yourself one test email from the same window:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\test-email.ps1
+```
+
+If it fails, it shows the step (connect, login or send) and the underlying error. The app logs the same for incident
+emails. Neither shows the password, your addresses or the server's replies. Certificates are always checked.
+
 Gmail needs an [app password](https://support.google.com/accounts/answer/185833), not your normal one. Use
 `HANDLERGUARD_Email__Security = 'Ssl'` for port 465. The email has no links; you approve in the app. A temporary failure
 is tried three times; the result is shown on the incident and never stops the monitor.

@@ -50,15 +50,15 @@ public sealed class SmtpEmailSender : IEmailSender
 
         for (var attempt = 0; ; attempt++)
         {
-            var (error, retry) = await TrySendAsync(message, ct).ConfigureAwait(false);
+            var (error, retry, detail) = await TrySendAsync(message, ct).ConfigureAwait(false);
             if (error is null)
             {
                 _logger.LogInformation("Incident email sent");
                 return new EmailResult(true);
             }
 
-            // Only the fixed description is logged, never the exception: its text can contain what the server echoed.
-            _logger.LogWarning("Incident email attempt {Attempt} failed: {Error}", attempt + 1, error);
+            // The exception itself is never logged: its text can contain what the server echoed.
+            _logger.LogWarning("Incident email attempt {Attempt} failed: {Error} {Detail}", attempt + 1, error, detail);
             if (!retry || attempt >= RetryDelays.Length)
             {
                 return new EmailResult(false, error);
@@ -68,8 +68,9 @@ public sealed class SmtpEmailSender : IEmailSender
         }
     }
 
-    private async Task<(string? Error, bool Retry)> TrySendAsync(EmailMessage message, CancellationToken ct)
+    private async Task<(string? Error, bool Retry, string? Detail)> TrySendAsync(EmailMessage message, CancellationToken ct)
     {
+        var step = EmailStep.Prepare;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(_options.TimeoutSeconds, 1, 120)));
         try
@@ -81,12 +82,15 @@ public sealed class SmtpEmailSender : IEmailSender
             mail.Body = new TextPart("plain") { Text = message.Body };
 
             using var client = new SmtpClient();
+            step = EmailStep.Connect;
             await client.ConnectAsync(_options.Host!, _options.Port, Socket(_options.Security), timeout.Token).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(_options.Username))
             {
+                step = EmailStep.Login;
                 await client.AuthenticateAsync(_options.Username, _options.Password ?? string.Empty, timeout.Token).ConfigureAwait(false);
             }
 
+            step = EmailStep.Send;
             await client.SendAsync(mail, timeout.Token).ConfigureAwait(false);
             try
             {
@@ -97,11 +101,11 @@ public sealed class SmtpEmailSender : IEmailSender
                 // The server already accepted the message; retrying because of an untidy goodbye would send it twice.
             }
 
-            return (null, false);
+            return (null, false, null);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            return ex switch
+            var (error, retry) = ex switch
             {
                 OperationCanceledException => ("The mail server did not answer in time.", true),
                 AuthenticationException => ("The mail server rejected the username or password.", false),
@@ -109,9 +113,12 @@ public sealed class SmtpEmailSender : IEmailSender
                 ParseException => ("The From or To address is not valid.", false),
                 NotSupportedException => ("The mail server does not support the selected security or sign-in.", false),
                 SmtpCommandException c => ($"The mail server refused the message (code {(int)c.StatusCode}).", (int)c.StatusCode is >= 400 and < 500),
+                SocketException or IOException or ProtocolException when step == EmailStep.Login => ("The mail server closed the connection during login.", true),
+                SocketException or IOException or ProtocolException when step == EmailStep.Send => ("The mail server closed the connection while the message was being sent.", true),
                 SocketException or IOException or ProtocolException => ("The mail server could not be reached.", true),
                 _ => ($"Sending failed ({ex.GetType().Name}).", false),
             };
+            return (error, retry, $"[server {_options.Host}:{_options.Port}, {_options.Security}, step {step}] {EmailFailure.Describe(ex, step)}");
         }
     }
 
