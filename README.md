@@ -1,6 +1,7 @@
 # HandlerGuard
 
-**An AI-assisted digital twin and diagnostic system for a simulated semiconductor test handler.**
+**A 3D digital twin of a simulated semiconductor test handler, with rule-based fault diagnosis, an optional second opinion
+from a local language model, and recovery that only runs after a person approves it.**
 
 ```text
 machine simulation → real-time telemetry → evidence collection → diagnosis
@@ -8,8 +9,9 @@ machine simulation → real-time telemetry → evidence collection → diagnosis
 ```
 
 A simulated pick-and-place test handler runs through a real state machine. An operator injects a fault, the 3D twin
-shows the faulty assembly, a diagnostic agent investigates with read-only tools, explains its evidence and proposes a
-recovery. Nothing runs until the operator approves it, and the backend re-validates every approval. Everything is
+shows the faulty assembly, and a rule-based diagnostic agent investigates with read-only tools, explains its evidence and
+proposes a recovery. A language model is optional: it can word the explanation or give its own diagnosis next to the rules,
+but it never decides the recovery. Nothing runs until the operator approves it, and the backend re-validates every approval. Everything is
 persisted and auditable.
 
 > **This is a software simulation.** HandlerGuard does not connect to, read from or control real semiconductor
@@ -335,6 +337,10 @@ alone. The email never waits for the model.
 **Accuracy.** `qwen3:4b-instruct` with `num_gpu 34`, 60 runs: three faults, ten new seeds each, once with readable alarm
 names and once with them hidden. Nothing was tuned for it.
 
+> These runs were made **before** the animation changes of 23 December 2026 and have not been repeated. Those changes also
+> altered the simulated arm timing slightly (it now rises faster after placing a device), which affects axis position and
+> motor current. The faults, alarm limits and the model's prompt stayed the same.
+
 | Alarm names | Right | Wrong | Unsure | Failed | Evidence fully supports the answer | Only partly | Median time |
 |---|---|---|---|---|---|---|---|
 | Visible | 30 of 30 | 0 | 0 | 0 | 21 | 9 | 29 s |
@@ -534,3 +540,7 @@ Report: [docs/evaluation/robustness-results.md](docs/evaluation/robustness-resul
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/3D-TWIN.md](docs/3D-TWIN.md) ·
 [docs/evaluation/benchmark-results.md](docs/evaluation/benchmark-results.md) ·
 [docs/evaluation/robustness-results.md](docs/evaluation/robustness-results.md) · [docs/CHECKLIST.md](docs/CHECKLIST.md)
+
+## License
+
+[MIT](LICENSE) © 2026 ABDALLA HASHIM

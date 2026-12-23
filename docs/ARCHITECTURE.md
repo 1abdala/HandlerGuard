@@ -1,7 +1,7 @@
 # HandlerGuard — Architecture
 
-HandlerGuard is a **software-only** digital twin of a semiconductor test handler plus an AI-assisted
-diagnostic system. Nothing in it talks to real equipment.
+HandlerGuard is a **software-only** digital twin of a semiconductor test handler plus a rule-based
+diagnostic system with an optional language model. Nothing in it talks to real equipment.
 
 ## 1. Guiding principles
 
