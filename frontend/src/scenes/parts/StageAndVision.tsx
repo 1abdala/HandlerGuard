@@ -3,8 +3,10 @@ import { useRef } from 'react'
 import * as THREE from 'three'
 import { getLatestSnapshot } from '../../store/liveState'
 import { useMachineStore } from '../../store/machineStore'
+import { motion } from '../../store/motion'
 import type { Builder } from '../build'
 import { DECK_Y, type Layout, WORK_Y, componentBounds, toSceneX } from '../layout'
+import { nestOffset } from '../nest'
 import { sceneProbe } from '../sceneProbe'
 import { ContactShadow } from '../Studio'
 import { Static } from './Static'
@@ -44,9 +46,11 @@ function buildStageBase(b: Builder): void {
     'black',
     [
       [-0.25, -0.12, 1.08],
-      [-0.6, -0.3, 1.1],
-      [-0.9, -0.5, 0.2],
-      [-0.9, -0.5, -1.5],
+      // down the side of the pedestal: the deck next to it is where a dropped device lands
+      [-0.55, -0.3, 1.08],
+      [-0.78, -0.5, 0.85],
+      [-0.78, -0.5, 0.4],
+      [-0.78, -0.5, -1.5],
     ],
     0.012,
     24,
@@ -96,12 +100,19 @@ export function StageAndVision({ layout }: { layout: Layout }) {
   useFrame(({ clock }) => {
     const snap = getLatestSnapshot()
     if (!snap) return
-    const inspecting = snap.stepId === 'AlignInspect' && snap.state === 'Moving'
+    const pose = motion.pose
+    if (!pose) return
+    // The camera works once the arm is out of its view.
+    const inspecting = pose.inspecting
     // The alignment plate jitters in proportion to the *measured* positioning error (exaggerated for visibility).
     if (plate.current) {
-      const err = snap.telemetry.positioningErrorUm * 0.0018
-      plate.current.position.x = Math.sin(clock.elapsedTime * 9) * err * (inspecting ? 1 : 0.35)
-      plate.current.position.z = Math.cos(clock.elapsedTime * 7) * err * (inspecting ? 1 : 0.35)
+      // It stands still while the arm is down at the nest, and a device lying on it moves with it (see Devices).
+      const armHere = Math.abs(pose.armX - layout.stageX) < 40
+      const free = armHere ? Math.max(0, 1 - pose.armZ / 15) : 1
+      const err = snap.telemetry.positioningErrorUm * 0.0018 * free * (inspecting ? 1 : 0.35)
+      nestOffset.x = Math.sin(clock.elapsedTime * 9) * err
+      nestOffset.z = Math.cos(clock.elapsedTime * 7) * err
+      plate.current.position.set(nestOffset.x, 0, nestOffset.z)
     }
     const visionStatus = snap.components.find((c) => c.id === 'VisionCamera')?.status ?? 'Normal'
     if (beam.current) {
@@ -131,9 +142,9 @@ export function StageAndVision({ layout }: { layout: Layout }) {
 
   return (
     <group position={[x, 0, 0]}>
-      <group onClick={(e) => (e.stopPropagation(), focusOn('PositioningStage'))}>
+      <group name="stage" onClick={(e) => (e.stopPropagation(), focusOn('PositioningStage'))}>
         <Static build={buildStageBase} pickable />
-        <group ref={plate}>
+        <group ref={plate} name="nest">
           <Static build={buildNest} pickable />
         </group>
         <ContactShadow position={[0, DECK_Y + 0.012, 0]} size={[2.2, 2.2]} opacity={0.3} />
@@ -143,7 +154,7 @@ export function StageAndVision({ layout }: { layout: Layout }) {
           lamp={[0.52, -0.3, 0.77]}
         />
       </group>
-      <group onClick={(e) => (e.stopPropagation(), focusOn('VisionCamera'))}>
+      <group name="camera" onClick={(e) => (e.stopPropagation(), focusOn('VisionCamera'))}>
         <Static build={buildColumn} pickable />
         <group position={camPos} rotation={camEuler}>
           <Static build={buildCamera} pickable />

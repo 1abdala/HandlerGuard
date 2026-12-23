@@ -36,7 +36,7 @@ function readings(
     case 'TestSocket':
       return [
         ['Test status', t.testStatus],
-        ['Lid', v.socketLidClosed ? 'closed' : 'open'],
+        ['Contactor', v.contactorEngaged ? 'pressed' : 'raised'],
       ]
     case 'SortGate':
       return [['Gate', v.sortGate]]

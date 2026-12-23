@@ -128,6 +128,9 @@ public sealed class SimulationHost : IMachineController, IEngineAccessor, IEvent
 
     public MachineSnapshot GetSnapshot() => Read(e => e.GetSnapshot());
 
+    /// <summary>Snapshot that also carries the motion of every tick after <paramref name="motionAfter"/>.</summary>
+    public MachineSnapshot GetSnapshot(long motionAfter) => Read(e => e.GetSnapshot(motionAfter));
+
     public void Start() => Command(e => e.Start());
 
     public void Pause() => Command(e => e.Pause());

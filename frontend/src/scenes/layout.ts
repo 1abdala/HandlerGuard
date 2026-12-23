@@ -13,7 +13,7 @@ export const DEFAULT_LAYOUT: Layout = {
   stageX: 240,
   socketX: 480,
   gateX: 680,
-  binOffsetY: 65,
+  binOffsetY: 70,
   pickZ: 78,
   placeZ: 78,
   gripperTopHeight: 90,
@@ -59,6 +59,15 @@ export const DECK_Y = -0.55
 export const FLOOR_Y = -2.22
 /** Top of the carriers/sockets/stages: devices (35 mm thick) rest on this plane. */
 export const WORK_Y = 0.0825
+/** Sort gate and bins, matching HandlerMechanics.cs: pivot axis, flap surface above the pivot, half length of the flap, bin floor. */
+export const GATE_PIVOT_Y = 0.164
+export const GATE_SURFACE = 0.05
+export const GATE_HALF_LENGTH = 0.32
+export const BIN_FLOOR_Y = -0.08
+/** Contactor: how far behind the socket it parks, how far the plunger travels, and where the pusher ends when pressed. */
+export const CONTACTOR_PARK_Z = -0.45
+export const PLUNGER_STROKE = 0.23
+export const PUSHER_Y = 0.1205
 export const TOP_Y = 2.55
 export const FRAME_X = 4.6
 export const FRAME_Z = 1.8
@@ -88,7 +97,7 @@ export function componentBounds(id: ComponentId, l: Layout): Bounds {
     case 'VisionCamera':
       return { center: [x(l.stageX), 1.2, -0.7], size: [0.62, 0.8, 0.9] }
     case 'TestSocket':
-      return { center: [x(l.socketX), 0.0, 0], size: [1.5, 1.1, 1.5] }
+      return { center: [x(l.socketX), 0.12, 0], size: [1.5, 1.34, 1.5] }
     case 'SortGate':
       return { center: [x(l.gateX), -0.1, 0], size: [0.9, 0.9, 0.62] }
     case 'PassBin':

@@ -20,7 +20,7 @@ public sealed class SimulationOptions
 
     public double GateX { get; set; } = 680;
 
-    public double BinOffsetY { get; set; } = 65;
+    public double BinOffsetY { get; set; } = 70;
 
     /// <summary>Gantry Z axis: 0 = fully raised, larger = lowered towards the table.</summary>
     public double PickZ { get; set; } = 78;

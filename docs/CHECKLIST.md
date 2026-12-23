@@ -28,10 +28,10 @@ Legend: `[x]` done and verified by a real run · `[~]` partly done · `[ ]` not 
 - [x] Inject/withdraw controls in API (409 on invalid) and UI
 
 ## Phase 4 — 3D digital twin
-- [x] R3F scene: frame, tray shuttle, gantry arm + Z rod + vacuum nozzle, positioning stage, vision camera + inspection beam, socket with hinged lid, tilting sort gate, pass/fail bins, devices
+- [x] R3F scene: frame, tray shuttle, gantry arm + Z rod + vacuum nozzle, positioning stage, vision camera + inspection beam, socket with sliding contactor, tilting sort gate, pass/fail bins, devices
 - [x] Component status system (green LED / amber / red pulsing volume + floating alarm tag), selection outline, camera focus presets, orbit/zoom, manual orbit cancels fly-to
 - [x] Everything derives from the SignalR snapshot (scene reads live snapshot per frame; no independent animation)
-- [x] Playwright: every state (Loading/Picking/Moving/Testing/Sorting) paused on the server and rendered arm/lid/gate compared with the snapshot; gate direction; camera; no console errors
+- [x] Playwright: every state (Loading/Picking/Moving/Testing/Sorting) paused on the server and rendered arm/contactor/gate compared with the snapshot; gate direction; camera; no console errors
 
 ## Phase 5 — Dashboard
 - [x] Telemetry tiles (threshold coloured) + 6 live Recharts trends from backend samples; alarms (active + history); events; inspector; operator bar (start/pause/resume/reset/finish-idle/speed/inject/withdraw/first-recovery-fails)

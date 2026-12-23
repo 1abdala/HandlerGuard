@@ -3,6 +3,7 @@ import type {
   ComponentId,
   MachineConfig,
   MachineSnapshot,
+  MotionFrame,
   TelemetrySample,
 } from '../types/machine'
 
@@ -106,13 +107,31 @@ export function makeSnapshot(overrides: Partial<MachineSnapshot> = {}): MachineS
     arm: { x: 240, z: 0, vacuumOn: true, carryingDeviceId: 'D-0001' },
     tray: { trayNumber: 1, offsetX: 0, offsetY: 0, remaining: 11, capacity: 12 },
     sortGate: 'Neutral',
-    socketLidClosed: false,
+    contactorEngaged: false,
     components: ALL_COMPONENTS.map((id) => ({ id, status: 'Normal', detail: null })),
     devices: [],
     activeAlarms: [],
     counters: { processed: 3, passed: 3, failed: 0, dropped: 0, pickFailures: 0, purged: 0 },
     recovery: null,
     injectedFault: null,
+    motion: [makeMotion({ t: overrides.simTime ?? 10 })],
+    ...overrides,
+  }
+}
+
+export function makeMotion(overrides: Partial<MotionFrame> = {}): MotionFrame {
+  return {
+    t: 10,
+    armX: 240,
+    armZ: 0,
+    vacuumOn: true,
+    inspecting: false,
+    trayX: 0,
+    trayY: 0,
+    contactorSlide: 0,
+    contactorPress: 0,
+    gateAngle: 0,
+    device: null,
     ...overrides,
   }
 }

@@ -7,18 +7,23 @@ is nothing to license and nothing that can fail to load.
 The simulator stays the single source of truth. The scene never invents telemetry or mechanics: moving parts follow the
 snapshot that arrives over SignalR, and everything else is static hardware.
 
+Snapshots arrive about ten times a second, but at 8x the arm can finish a whole lift between two of them. Each snapshot
+therefore carries the position of every moving part at every simulator tick since the previous one (`motion[]`), and
+`store/motion.ts` plays that record back 0.2 s behind the live data. The arm is drawn on the simulator's own path at every
+speed, never on a straight line between two snapshots.
+
 ## What follows the simulator, and what does not
 
 | Element | Source of what is drawn |
 | --- | --- |
-| Gantry carriage X position, Z rod and nozzle height | `arm.x`, `arm.z` of the snapshot |
+| Gantry carriage X position, Z rod and nozzle height | `armX`, `armZ` of the motion record |
 | Vacuum indicator on the nozzle (brightness and colour) | `arm.vacuumOn`, measured `vacuumKpa` against the baseline, `PickArm` status |
-| Tray X and Y stages | `tray.offsetX`, `tray.offsetY` |
-| Positioning-stage plate wobble | measured `positioningErrorUm` (exaggerated so it is visible) |
-| Vision ring light and light cone | `stepId == AlignInspect`, `VisionCamera` status |
-| Socket lid angle, lid tint | `socketLidClosed`, `testStatus` |
-| Sort gate flap | `sortGate` (Pass, Fail, Neutral) |
-| Devices (position, marking colour) | `devices[]` (position and status per device) |
+| Tray X and Y stages | `trayX`, `trayY` of the motion record |
+| Positioning-stage plate wobble | measured `positioningErrorUm` (exaggerated so it is visible); still while the arm is down at the nest |
+| Vision ring light and light cone | `inspecting` (aligning, with the arm out of the camera's view), `VisionCamera` status |
+| Contactor (slides over the socket, presses the device down), its tint | `contactorSlide`, `contactorPress`, `testStatus` |
+| Sort gate flap | `gateAngle` of the motion record |
+| Devices (position, marking colour) | `devices[]`, and `motion[].device` for the one device that is moving |
 | Station indicator lamps, fault outlines, alarm tags | component `status` and the active alarms |
 | Signal tower (green, amber, red) | any `Fault` or `Faulted` state = red, any `Warning` or `Recovering` = amber, running = green |
 | Conveyor stubs, trays on them, tray magazine, cable looms, cabinet, enclosure, guards | **static**. The simulator does not model material flow on belts or tray stacking, so they are not animated. |
@@ -44,7 +49,8 @@ added to parts large enough for them to be seen, which keeps the triangle count 
   cable duct and servo drive, signal tower.
 * `parts/InputTray.tsx`: X/Y stage with ball screw, motors and guide rails, ESD tray with pockets, tray magazine.
 * `parts/StageAndVision.tsx`: positioning stage with rotary table and motors, camera column, tilted camera with ring light.
-* `parts/TestSocket.tsx`: test head with interface board, stiffener, socket body with contacts, hinged pressure lid.
+* `parts/TestSocket.tsx`: test head with interface board, stiffener, socket body with contacts, and the contactor on its tower.
+  The contactor parks behind the socket because the arm needs the space above it.
 * `parts/SortGateAndBins.tsx`: pivoting gate flap with pneumatic actuator, pass and fail collection drawers.
 * `parts/GantryArm.tsx`: carriage on the rails, Z housing and motor, rod, pneumatic line and vacuum nozzle.
 * `parts/Conveyors.tsx`: tray infeed and output belt conveyors.

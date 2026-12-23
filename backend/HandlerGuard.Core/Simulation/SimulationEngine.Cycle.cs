@@ -24,7 +24,13 @@ public sealed partial class SimulationEngine
 
         public double SlideProgress { get; set; }
 
-        public double DropX { get; set; }
+        public double DroppedAt { get; set; }
+
+        public DevicePose DroppedFrom { get; set; }
+
+        public double LandX { get; set; }
+
+        public double LandY { get; set; }
 
         public bool WillPass { get; set; }
     }
@@ -43,8 +49,6 @@ public sealed partial class SimulationEngine
 
     private int _trayNumber;
     private int _deviceCounter;
-    private int _passBinCount;
-    private int _failBinCount;
     private double _trayOffsetX;
     private double _trayOffsetY;
     private double _trayFromX;
@@ -60,7 +64,11 @@ public sealed partial class SimulationEngine
     private double _fromX;
     private double _fromZ;
     private bool _vacuumCommand;
-    private bool _lidClosed;
+    private double _contactorSlide;
+    private double _contactorPress;
+    private double _gateAngle;
+    private DeviceState? _justSorted;
+    private readonly List<(long Sequence, MotionFrame Frame)> _motion = [];
     private bool _idleRequested;
     private bool _dropChecked;
     private SortGatePosition _gate;
@@ -89,8 +97,6 @@ public sealed partial class SimulationEngine
         _recovery = null;
         _trayNumber = 0;
         _deviceCounter = 0;
-        _passBinCount = 0;
-        _failBinCount = 0;
         _trayOffsetX = _trayOffsetY = _trayFromX = _trayFromY = _trayToX = _trayToY = 0;
         _stepIndex = 0;
         _stepElapsed = 0;
@@ -98,7 +104,8 @@ public sealed partial class SimulationEngine
         _armX = _fromX = _o.TrayX;
         _armZ = _fromZ = 0;
         _vacuumCommand = false;
-        _lidClosed = false;
+        _contactorSlide = _contactorPress = _gateAngle = 0;
+        _justSorted = null;
         _idleRequested = false;
         _dropChecked = false;
         _gate = SortGatePosition.Neutral;
@@ -110,6 +117,8 @@ public sealed partial class SimulationEngine
         _passed = _failed = _dropCount = _pickFailures = _purged = _consecutivePickFails = 0;
         _startedAt = _clock();
         ResetTelemetryState();
+        _motion.Clear();
+        RecordMotion();
     }
 
     // ----- Cycle control -----
@@ -140,7 +149,6 @@ public sealed partial class SimulationEngine
         {
             case StepId.TrayIndex:
                 _gate = SortGatePosition.Neutral;
-                _lidClosed = false;
                 _vacuumCommand = false;
                 if (newCycle)
                 {
@@ -157,13 +165,14 @@ public sealed partial class SimulationEngine
                 break;
             case StepId.PickSocket:
                 _vacuumCommand = true;
-                _lidClosed = false;
+                break;
+            case StepId.MoveToGate:
+                ReserveBinCell(_current!);
                 break;
             case StepId.AlignInspect:
                 EnterAlignInspect();
                 break;
             case StepId.Test:
-                _lidClosed = true;
                 _testStatus = TestStatus.InProgress;
                 _current!.Status = DeviceStatus.Testing;
                 break;
@@ -194,7 +203,6 @@ public sealed partial class SimulationEngine
             _tray.Add(new DeviceState($"D-{_deviceCounter:D4}", slot));
         }
 
-        _trayOffsetX = _trayOffsetY = 0;
         Emit(EventType.TrayRefilled, $"Input tray #{_trayNumber} loaded with {_o.TrayCapacity} devices.", ComponentId.InputTray);
     }
 
@@ -233,7 +241,10 @@ public sealed partial class SimulationEngine
 
                 break;
             case StepId.GateSlide:
-                _current!.SlideProgress = Smooth(p);
+                _current!.SlideProgress = p;
+                break;
+            case StepId.Test:
+                (_contactorSlide, _contactorPress) = HandlerMechanics.Contactor(_stepElapsed, _stepDuration);
                 break;
         }
 
@@ -355,17 +366,13 @@ public sealed partial class SimulationEngine
         if (device.WillPass)
         {
             device.Location = DeviceLocation.PassBin;
-            device.BinIndex = _passBinCount++;
             _passBin.Enqueue(device);
-            Trim(_passBin);
             _passed++;
         }
         else
         {
             device.Location = DeviceLocation.FailBin;
-            device.BinIndex = _failBinCount++;
             _failBin.Enqueue(device);
-            Trim(_failBin);
             _failed++;
         }
 
@@ -377,9 +384,11 @@ public sealed partial class SimulationEngine
             ClearAlarm(FaultCatalog.AlarmDeviceDropped, "clean cycle completed");
         }
 
+        _justSorted = device;
         _current = null;
         if (_idleRequested)
         {
+            _gate = SortGatePosition.Neutral;
             var previous = _sm.Current;
             _sm.TransitionTo(MachineState.Idle);
             Emit(EventType.StateChanged, $"{previous} → {MachineState.Idle}");
@@ -392,12 +401,16 @@ public sealed partial class SimulationEngine
         }
     }
 
-    private static void Trim(Queue<DeviceState> queue)
+    /// <summary>Chooses the device's place in its bin while the arm carries it to the gate. A full bin is emptied first.</summary>
+    private void ReserveBinCell(DeviceState device)
     {
-        while (queue.Count > 16)
+        var bin = device.WillPass ? _passBin : _failBin;
+        if (bin.Count >= HandlerMechanics.BinCapacity)
         {
-            queue.Dequeue();
+            bin.Clear();
         }
+
+        device.BinIndex = bin.Count;
     }
 
     private void UpdatePoseHome()
@@ -479,7 +492,9 @@ public sealed partial class SimulationEngine
         var device = _current;
         device.Location = DeviceLocation.Dropped;
         device.Status = DeviceStatus.Dropped;
-        device.DropX = _armX;
+        device.DroppedAt = SimTime;
+        device.DroppedFrom = new DevicePose(_armX, 0, CarriedZ);
+        (device.LandX, device.LandY) = LandingSpot(_steps[_stepIndex].Id, _dropCount);
         _droppedDevices.Enqueue(device);
         while (_droppedDevices.Count > 3)
         {
@@ -523,6 +538,14 @@ public sealed partial class SimulationEngine
 
     private void UpdatePose(StepDef def, double p)
     {
+        // At a station the arm gets out of the way first: the contactor, the camera and the gate only work once it is up.
+        p = def.Id switch
+        {
+            StepId.Test => Math.Clamp(_stepElapsed / Math.Min(HandlerMechanics.ArmClearSeconds, 0.2 * _stepDuration), 0, 1),
+            StepId.AlignInspect => Math.Clamp(_stepElapsed / Math.Min(HandlerMechanics.ArmClearSeconds, _stepDuration), 0, 1),
+            StepId.GateSlide => Math.Clamp(_stepElapsed / Math.Min(HandlerMechanics.GateClearSeconds, _stepDuration / 2), 0, 1),
+            _ => p,
+        };
         if (Math.Abs(_fromX - def.ToX) < 0.5)
         {
             _armX = def.ToX;
@@ -541,50 +564,121 @@ public sealed partial class SimulationEngine
 
     private static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
+    // ----- Sort gate -----
+
+    /// <summary>The flap follows the device being sorted and swings back once nothing is on it. It stays put while the machine is stopped.</summary>
+    private void UpdateGate(double dt)
+    {
+        if (_current is { Location: DeviceLocation.Gate } d)
+        {
+            _gateAngle = HandlerMechanics.GateAngle(d.SlideProgress, d.WillPass);
+        }
+        else if (_sm.Current is not (MachineState.Faulted or MachineState.Recovering))
+        {
+            var step = HandlerMechanics.GateTiltRad * dt / 0.2;
+            _gateAngle -= Math.Clamp(_gateAngle, -step, step);
+        }
+    }
+
+    /// <summary>A fault stops the drives, not gravity: a device that is already sliding still ends up in the bin.</summary>
+    private void AdvanceSlidingDevice(double dt)
+    {
+        if (_current is { Location: DeviceLocation.Gate } d && HandlerMechanics.IsSliding(d.SlideProgress))
+        {
+            d.SlideProgress = Math.Min(1, d.SlideProgress + (dt / _o.Durations.GateSlide));
+        }
+    }
+
     // ----- Device positions (machine coordinates, mm) -----
+
+    /// <summary>Centre height of a device hanging on the nozzle; at pick height it equals the height of a resting device.</summary>
+    private double CarriedZ => _o.GripperTopHeight - _armZ - 2;
+
+    /// <summary>Free deck next to the station the arm was heading for. Three spots side by side, one per device kept on the deck.</summary>
+    private (double X, double Y) LandingSpot(StepId leg, int dropNumber)
+    {
+        var x = leg switch
+        {
+            StepId.MoveToStage => _o.StageX - 92,
+            StepId.MoveToSocket => _o.SocketX - 92,
+            _ => _o.GateX - 77,
+        };
+        return (x, ((dropNumber % 3) - 1) * 26);
+    }
 
     private DeviceSnapshot ToSnapshot(DeviceState d)
     {
-        var (x, y, z) = PositionOf(d);
-        return new DeviceSnapshot(d.Id, d.Location, d.Status, Math.Round(x, 1), Math.Round(y, 1), Math.Round(z, 1));
+        var p = PoseOf(d);
+        return new DeviceSnapshot(d.Id, d.Location, d.Status, Math.Round(p.X, 1), Math.Round(p.Y, 1), Math.Round(p.Z, 1));
     }
 
-    private (double X, double Y, double Z) PositionOf(DeviceState d)
+    private DevicePose PoseOf(DeviceState d)
     {
         switch (d.Location)
         {
             case DeviceLocation.Tray:
             {
                 var (lx, ly) = SlotLocal(d.Slot);
-                return (_o.TrayX + lx + _trayOffsetX, ly + _trayOffsetY, 10);
+                return new DevicePose(_o.TrayX + lx + _trayOffsetX, ly + _trayOffsetY, 10);
             }
 
             case DeviceLocation.Gripper:
-                return (_armX, 0, Math.Max(2, _o.GripperTopHeight - _armZ - 1));
+                return new DevicePose(_armX, 0, CarriedZ);
             case DeviceLocation.Stage:
-                return (_o.StageX, 0, 10);
+                return new DevicePose(_o.StageX, 0, 10);
             case DeviceLocation.Socket:
-                return (_o.SocketX, 0, 10);
+                return new DevicePose(_o.SocketX, 0, 10);
             case DeviceLocation.Gate:
-            {
-                var target = BinPosition(d, d.WillPass);
-                var s = d.SlideProgress;
-                return (Lerp(_o.GateX, target.X, s), Lerp(0, target.Y, s), Lerp(20, target.Z, s));
-            }
-
+                return HandlerMechanics.Sorting(d.SlideProgress, d.WillPass, _o.GateX, BinPosition(d, d.WillPass));
             case DeviceLocation.PassBin:
                 return BinPosition(d, true);
             case DeviceLocation.FailBin:
                 return BinPosition(d, false);
             default:
-                return (d.DropX, 0, 1);
+                return HandlerMechanics.Falling(SimTime - d.DroppedAt, d.DroppedFrom, d.LandX, d.LandY);
         }
     }
 
-    private (double X, double Y, double Z) BinPosition(DeviceState d, bool pass)
+    private DevicePose BinPosition(DeviceState d, bool pass) => HandlerMechanics.BinCell(d.BinIndex, pass, _o.GateX, _o.BinOffsetY);
+
+    // ----- Motion history -----
+
+    private void RecordMotion()
     {
-        var cell = Math.Max(0, d.BinIndex) % 16;
-        var sign = pass ? 1 : -1;
-        return (_o.GateX + (cell % 4 - 1.5) * 10, sign * _o.BinOffsetY + (cell / 4 - 1.5) * 10, 4);
+        // One extra frame after landing, so a viewer sees the final position of a sorted or dropped device.
+        var device = _justSorted
+            ?? _droppedDevices.LastOrDefault(d => SimTime - d.DroppedAt < HandlerMechanics.FallSeconds + (1.5 * _o.TickSeconds))
+            ?? (_current is { Location: not DeviceLocation.Tray } c ? c : null);
+        _justSorted = null;
+        MovingDevice? moving = null;
+        if (device is not null)
+        {
+            var p = PoseOf(device);
+            moving = new MovingDevice(device.Id, device.Location, device.Status, Math.Round(p.X, 2), Math.Round(p.Y, 2), Math.Round(p.Z, 2), Math.Round(p.Tilt, 4));
+        }
+
+        var inspecting = _sm.Current == MachineState.Moving && _steps[_stepIndex].Id == StepId.AlignInspect && _armZ < 5;
+        _motion.Add((_sequence, new MotionFrame(
+            Math.Round(SimTime, 3),
+            Math.Round(_armX, 2),
+            Math.Round(_armZ, 2),
+            _vacuumCommand,
+            inspecting,
+            Math.Round(_trayOffsetX, 2),
+            Math.Round(_trayOffsetY, 2),
+            Math.Round(_contactorSlide, 4),
+            Math.Round(_contactorPress, 4),
+            Math.Round(_gateAngle, 4),
+            moving)));
+        if (_motion.Count > MaxMotionFrames)
+        {
+            _motion.RemoveAt(0);
+        }
+    }
+
+    private List<MotionFrame> MotionSince(long sequence)
+    {
+        var frames = _motion.Where(m => m.Sequence > sequence).Select(m => m.Frame).ToList();
+        return frames.Count > 0 ? frames : [_motion[^1].Frame];
     }
 }

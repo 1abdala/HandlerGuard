@@ -1,4 +1,5 @@
 import type { MachineSnapshot } from '../types/machine'
+import { motion } from './motion'
 
 /**
  * Latest authoritative snapshot, updated on every SignalR message (~10 Hz). Kept outside React/zustand so the
@@ -13,6 +14,7 @@ export function getLatestSnapshot(): MachineSnapshot | null {
 
 export function setLatestSnapshot(snapshot: MachineSnapshot): void {
   latest = snapshot
+  motion.push(snapshot)
   listeners.forEach((l) => l(snapshot))
 }
 
@@ -23,4 +25,5 @@ export function subscribeLatest(listener: (s: MachineSnapshot) => void): () => v
 
 export function resetLiveState(): void {
   latest = null
+  motion.reset()
 }

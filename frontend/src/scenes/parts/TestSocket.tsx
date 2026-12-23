@@ -1,21 +1,31 @@
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
-import { getLatestSnapshot } from '../../store/liveState'
 import { useMachineStore } from '../../store/machineStore'
+import { motion } from '../../store/motion'
 import type { Builder } from '../build'
-import { DECK_Y, type Layout, WORK_Y, componentBounds, toSceneX } from '../layout'
+import {
+  CONTACTOR_PARK_Z,
+  DECK_Y,
+  type Layout,
+  PLUNGER_STROKE,
+  PUSHER_Y,
+  WORK_Y,
+  componentBounds,
+  toSceneX,
+} from '../layout'
 import { metalness } from '../quality'
 import { sceneProbe } from '../sceneProbe'
 import { ContactShadow } from '../Studio'
 import { Static } from './Static'
 import { StatusMarker } from './StatusMarker'
 
-const LID_OPEN = 1.3
-const HINGE_Y = 0.13
-const HINGE_Z = -0.46
+/** Height of the contactor housing. Its top stays below a device carried past by the raised arm. */
+const HOUSING_Y = 0.66
+const PLATE_TOP = PUSHER_Y + 0.085
+const ROD_TOP = HOUSING_Y - 0.04
 
-/** Test head: pedestal, interface board, stiffener, socket body, contacts, hinge brackets and cabling. */
+/** Test head: pedestal, interface board, stiffener, socket body, contacts and cabling. */
 function buildHead(b: Builder): void {
   b.box('graphite', [0, -0.385, 0], [1.5, 0.33, 1.5], 0.025)
   b.box('aluDark', [0, -0.215, 0], [1.4, 0.03, 1.4], 0.01)
@@ -24,18 +34,16 @@ function buildHead(b: Builder): void {
   b.box('alu', [0, -0.095, 0], [0.96, 0.15, 0.96], 0.012)
   b.box('black', [0, 0.0288, 0], [0.76, 0.1075, 0.76], 0.014)
   b.box('graphite', [0, WORK_Y - 0.0012, 0], [0.5, 0.004, 0.5], 0.004)
-  for (let i = 0; i < 16; i++) {
-    b.box(
-      'brass',
-      [((i % 4) - 1.5) * 0.12, WORK_Y + 0.005, (Math.floor(i / 4) - 1.5) * 0.12],
-      [0.028, 0.01, 0.028],
-      0.004,
-    )
+  // contact pins under the leads of the device
+  for (let i = 0; i < 8; i++) {
+    const o = -0.0675 + i * 0.0193
+    for (const side of [-0.088, 0.088]) {
+      b.box('brass', [o, WORK_Y + 0.004, side], [0.01, 0.01, 0.016])
+      b.box('brass', [side, WORK_Y + 0.004, o], [0.016, 0.01, 0.01])
+    }
   }
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) b.cyl('steel', [sx * 0.43, -0.015, sz * 0.43], 0.025, 0.02, 'y', 14)
-  // hinge brackets
-  for (const sx of [-1, 1]) b.box('alu', [sx * 0.46, 0.07, HINGE_Z - 0.03], [0.1, 0.16, 0.1], 0.012)
   // cable looms to the test head
   b.tube(
     'black',
@@ -61,29 +69,64 @@ function buildHead(b: Builder): void {
   )
 }
 
-/** Hinged pressure lid: the part whose angle and tint follow the simulator. */
-function buildLidDetail(b: Builder): void {
-  for (let i = 0; i < 7; i++) b.box('alu', [(i - 3) * 0.105, 0.135, 0.46], [0.04, 0.08, 0.7], 0.004)
-  b.cyl('steel', [0, 0, 0], 0.03, 0.94, 'x', 16)
-  b.box('alu', [0, 0.015, 0.46], [0.3, 0.05, 0.3], 0.01)
+/** Fixed tower behind the socket: two posts and the guide the contactor's ram runs in. */
+function buildTower(b: Builder): void {
+  const top = HOUSING_Y + 0.13
+  for (const sx of [-1, 1]) {
+    b.extrusion('alu', [sx * 0.2, (DECK_Y + top) / 2, -0.9], top - DECK_Y, 'y', 0.12)
+    b.box('aluDark', [sx * 0.2, DECK_Y + 0.02, -0.9], [0.18, 0.04, 0.18], 0.01)
+  }
+  for (const dy of [-0.07, 0.07]) b.box('graphite', [0, HOUSING_Y + dy, -0.9], [0.5, 0.06, 0.18], 0.012)
 }
 
-/** Test socket with a hinged lid. The lid angle and tint are driven by the simulator's lid/test state. */
+/** Travelling part: the ram and the housing with the press cylinder. */
+function buildContactor(b: Builder): void {
+  b.box('steel', [0, HOUSING_Y, -0.58], [0.16, 0.06, 0.86], 0.008)
+  b.box('graphite', [0, HOUSING_Y, 0], [0.36, 0.14, 0.34], 0.025)
+  b.box('alu', [0, HOUSING_Y - 0.08, 0], [0.38, 0.025, 0.36], 0.008)
+  b.cyl('alu', [0, HOUSING_Y + 0.08, 0], 0.08, 0.03, 'y', 24)
+  b.cyl('brass', [0.12, HOUSING_Y + 0.08, 0.08], 0.016, 0.03, 'y', 10)
+}
+
+/** Plunger tip that presses the device into the contacts. */
+function buildPusher(b: Builder): void {
+  b.box('black', [0, PUSHER_Y + 0.02, 0], [0.12, 0.04, 0.12], 0.004)
+}
+
+const RODS: Array<[number, number, number]> = [
+  [0, 0, 0.035],
+  [-0.1, -0.1, 0.013],
+  [-0.1, 0.1, 0.013],
+  [0.1, -0.1, 0.013],
+  [0.1, 0.1, 0.013],
+]
+
+/**
+ * Test socket with its contactor. While the arm needs the socket the contactor is parked behind it; for the test it slides
+ * forward and presses the device down. Its position and tint are driven by the simulator.
+ */
 export function TestSocket({ layout }: { layout: Layout }) {
   const x = toSceneX(layout.socketX)
-  const hinge = useRef<THREE.Group>(null)
-  const lidMat = useRef<THREE.MeshStandardMaterial>(null)
+  const contactor = useRef<THREE.Group>(null)
+  const plunger = useRef<THREE.Group>(null)
+  const rods = useRef<THREE.Group>(null)
+  const plateMat = useRef<THREE.MeshStandardMaterial>(null)
   const led = useRef<THREE.MeshStandardMaterial>(null)
-  const angle = useRef(LID_OPEN)
   const focusOn = useMachineStore((s) => s.focusOn)
   const bounds = componentBounds('TestSocket', layout)
 
-  useFrame(({ clock }, dt) => {
-    const snap = getLatestSnapshot()
-    if (!snap || !hinge.current) return
-    angle.current = THREE.MathUtils.damp(angle.current, snap.socketLidClosed ? 0 : LID_OPEN, 10, dt)
-    hinge.current.rotation.x = -angle.current
-    sceneProbe.lidAngle = angle.current
+  useFrame(({ clock }) => {
+    const snap = motion.snapshot
+    const pose = motion.pose
+    if (!snap || !pose || !contactor.current || !plunger.current || !rods.current) return
+    const lift = PLUNGER_STROKE * (1 - pose.contactorPress)
+    contactor.current.position.z = CONTACTOR_PARK_Z * (1 - pose.contactorSlide)
+    plunger.current.position.y = lift
+    const rodLength = ROD_TOP - (PLATE_TOP + lift)
+    rods.current.scale.y = rodLength
+    rods.current.position.y = ROD_TOP - rodLength / 2
+    sceneProbe.contactorSlide = pose.contactorSlide
+    sceneProbe.contactorPress = pose.contactorPress
 
     const test = snap.telemetry.testStatus
     const pulse = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 8)
@@ -95,9 +138,10 @@ export function TestSocket({ layout }: { layout: Layout }) {
           : test === 'Fail'
             ? '#ff3b30'
             : '#000000'
-    if (lidMat.current) {
-      lidMat.current.emissive.set(tint)
-      lidMat.current.emissiveIntensity = test === 'InProgress' ? 0.2 + 0.6 * pulse : test === 'None' ? 0 : 0.4
+    if (plateMat.current) {
+      plateMat.current.emissive.set(tint)
+      plateMat.current.emissiveIntensity =
+        pose.contactorSlide === 0 || test === 'None' ? 0 : test === 'InProgress' ? 0.2 + 0.6 * pulse : 0.4
     }
     if (led.current) {
       led.current.emissive.set(test === 'None' ? '#3a4a5e' : tint)
@@ -106,26 +150,44 @@ export function TestSocket({ layout }: { layout: Layout }) {
   })
 
   return (
-    <group position={[x, 0, 0]} onClick={(e) => (e.stopPropagation(), focusOn('TestSocket'))}>
+    <group name="socket" position={[x, 0, 0]} onClick={(e) => (e.stopPropagation(), focusOn('TestSocket'))}>
       <Static build={buildHead} pickable />
       <mesh position={[0.52, 0.0, 0.5]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.03, 0.03, 0.02, 16]} />
         <meshStandardMaterial ref={led} color="#222" emissive="#3a4a5e" emissiveIntensity={0.2} />
       </mesh>
-      {/* Lid hinges about the rear edge. */}
-      <group ref={hinge} position={[0, HINGE_Y, HINGE_Z]} rotation={[-LID_OPEN, 0, 0]}>
-        <mesh position={[0, 0.075, 0.46]} castShadow>
-          <boxGeometry args={[0.9, 0.08, 0.9]} />
-          <meshStandardMaterial ref={lidMat} color="#30343a" metalness={metalness(0.55)} roughness={0.45} />
-        </mesh>
-        <Static build={buildLidDetail} pickable />
+      <group name="contactorBase">
+        <Static build={buildTower} pickable />
+      </group>
+      <group ref={contactor} name="contactor" position={[0, 0, CONTACTOR_PARK_Z]}>
+        <Static build={buildContactor} pickable />
+        <group ref={rods}>
+          {RODS.map(([rx, rz, r]) => (
+            <mesh key={`${rx},${rz}`} position={[rx, 0, rz]} castShadow>
+              <cylinderGeometry args={[r, r, 1, 16]} />
+              <meshStandardMaterial color="#e1e5ea" metalness={metalness(1)} roughness={0.2} />
+            </mesh>
+          ))}
+        </group>
+        <group ref={plunger}>
+          <mesh position={[0, PLATE_TOP - 0.0225, 0]} castShadow>
+            <boxGeometry args={[0.3, 0.045, 0.3]} />
+            <meshStandardMaterial
+              ref={plateMat}
+              color="#8b929a"
+              metalness={metalness(0.55)}
+              roughness={0.45}
+            />
+          </mesh>
+          <Static build={buildPusher} pickable />
+        </group>
       </group>
       <ContactShadow position={[0, DECK_Y + 0.012, 0]} size={[2.2, 2.2]} opacity={0.3} />
       <StatusMarker
         id="TestSocket"
         bounds={{ ...bounds, center: [0, bounds.center[1], bounds.center[2]] }}
         tag={false}
-        lamp={[0.52, -0.42, 0.77]}
+        lamp={[0.52, -0.54, 0.77]}
       />
     </group>
   )

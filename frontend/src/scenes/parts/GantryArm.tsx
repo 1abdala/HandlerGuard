@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import * as THREE from 'three'
 import { getLatestSnapshot } from '../../store/liveState'
 import { useMachineStore } from '../../store/machineStore'
+import { motion } from '../../store/motion'
 import type { Builder } from '../build'
 import { ARM_BEAM_Y, ARM_HOUSING_BOTTOM_Y, type Layout, MM, componentBounds, toSceneX } from '../layout'
 import { metalness } from '../quality'
@@ -45,7 +46,7 @@ function buildCarriage(b: Builder): void {
   b.cyl('brass', [0.05, hC + 0.1, 0.21], 0.016, 0.03, 'z', 10)
 }
 
-/** Gantry carriage with a Z rod and vacuum nozzle. X/Z come straight from the simulator's axis positions. */
+/** Gantry carriage with a Z rod and vacuum nozzle. X/Z come straight from the simulator's recorded axis positions. */
 export function GantryArm({ layout }: { layout: Layout }) {
   const carriage = useRef<THREE.Group>(null)
   const rod = useRef<THREE.Mesh>(null)
@@ -53,17 +54,14 @@ export function GantryArm({ layout }: { layout: Layout }) {
   const nozzle = useRef<THREE.Group>(null)
   const glow = useRef<THREE.MeshStandardMaterial>(null)
   const suction = useRef<THREE.Mesh>(null)
-  const pose = useRef({ x: layout.trayX, z: 0 })
   const focusOn = useMachineStore((s) => s.focusOn)
 
-  useFrame((_, dt) => {
+  useFrame(() => {
     const snap = getLatestSnapshot()
-    if (!snap || !carriage.current || !rod.current || !nozzle.current) return
-    pose.current.x = THREE.MathUtils.damp(pose.current.x, snap.arm.x, 26, dt)
-    pose.current.z = THREE.MathUtils.damp(pose.current.z, snap.arm.z, 26, dt)
-
-    carriage.current.position.x = toSceneX(pose.current.x)
-    const tipY = (layout.gripperTopHeight - pose.current.z) * MM
+    const pose = motion.pose
+    if (!snap || !pose || !carriage.current || !rod.current || !nozzle.current) return
+    carriage.current.position.x = toSceneX(pose.armX)
+    const tipY = (layout.gripperTopHeight - pose.armZ) * MM
     const rodTop = ARM_HOUSING_BOTTOM_Y
     const rodLen = Math.max(0.05, rodTop - (tipY + NOZZLE_LENGTH))
     rod.current.scale.y = rodLen
@@ -76,27 +74,28 @@ export function GantryArm({ layout }: { layout: Layout }) {
 
     // Vacuum indicator: brightness follows the measured vacuum level, colour follows PickArm health.
     const hold = useMachineStore.getState().config?.baselines.vacuumHoldKpa ?? 70
-    const level = snap.arm.vacuumOn ? THREE.MathUtils.clamp(snap.telemetry.vacuumKpa / hold, 0, 1) : 0
+    const level = pose.vacuumOn ? THREE.MathUtils.clamp(snap.telemetry.vacuumKpa / hold, 0, 1) : 0
     const status = snap.components.find((c) => c.id === 'PickArm')?.status ?? 'Normal'
     if (glow.current) {
-      glow.current.emissiveIntensity = snap.arm.vacuumOn ? 0.5 + 2.0 * level : 0.05
+      glow.current.emissiveIntensity = pose.vacuumOn ? 0.5 + 2.0 * level : 0.05
       glow.current.emissive.set(GLOW[status])
     }
     if (suction.current) {
-      suction.current.visible = snap.arm.vacuumOn
+      suction.current.visible = pose.vacuumOn
       const m = suction.current.material as THREE.MeshBasicMaterial
       m.opacity = 0.08 + 0.2 * level
       m.color.set(GLOW[status])
     }
 
-    sceneProbe.armXmm = pose.current.x
-    sceneProbe.armZmm = pose.current.z
+    sceneProbe.armXmm = pose.armX
+    sceneProbe.armZmm = pose.armZ
     sceneProbe.tipY = tipY
-    sceneProbe.vacuumGlow = snap.arm.vacuumOn ? level : 0
+    sceneProbe.vacuumGlow = pose.vacuumOn ? level : 0
   })
 
   return (
     <group
+      name="arm"
       ref={carriage}
       position={[toSceneX(layout.trayX), 0, 0]}
       onClick={(e) => (e.stopPropagation(), focusOn('PickArm'))}

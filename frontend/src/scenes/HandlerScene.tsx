@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect } from 'react'
 import * as THREE from 'three'
 import { getLatestSnapshot } from '../store/liveState'
+import { motion } from '../store/motion'
 import { useMachineStore } from '../store/machineStore'
 import { CameraRig } from './CameraRig'
 import { DEFAULT_LAYOUT, OVERVIEW_POSE } from './layout'
@@ -19,7 +20,22 @@ import { sceneProbe } from './sceneProbe'
 import { Studio } from './Studio'
 import { renderQuality } from './quality'
 
+/** Moves the playback on once per frame, before any part reads it (it is the first child of the canvas). */
+function MotionClock() {
+  useFrame((_, dt) => void motion.advance(dt))
+  return null
+}
+
+let renderedScene: THREE.Scene | null = null
+
 function FrameCounter() {
+  const root = useThree((s) => s.scene)
+  useEffect(() => {
+    renderedScene = root
+    return () => {
+      renderedScene = null
+    }
+  }, [root])
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
   const controls = useThree((s) => s.controls) as {
@@ -43,7 +59,11 @@ export function HandlerScene() {
   useEffect(() => {
     // Test hook: lets end-to-end tests compare what was rendered with the authoritative snapshot.
     const w = window as unknown as { __handlerGuard?: unknown }
-    w.__handlerGuard = { snapshot: () => getLatestSnapshot(), scene: () => ({ ...sceneProbe }) }
+    w.__handlerGuard = {
+      snapshot: () => getLatestSnapshot(),
+      scene: () => ({ ...sceneProbe }),
+      root: () => renderedScene,
+    }
     return () => {
       delete w.__handlerGuard
       disposeAssets()
@@ -64,6 +84,7 @@ export function HandlerScene() {
       onPointerMissed={() => select(null)}
       aria-label="3D view of the test handler"
     >
+      <MotionClock />
       <Studio />
       <Suspense fallback={null}>
         <MachineFrame layout={layout} />

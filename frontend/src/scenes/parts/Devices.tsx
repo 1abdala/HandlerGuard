@@ -3,23 +3,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getLatestSnapshot } from '../../store/liveState'
 import { useMachineStore } from '../../store/machineStore'
-import type { DeviceSnapshot } from '../../types/machine'
+import { motion } from '../../store/motion'
 import { DEVICE_COLOR, toSceneX, toSceneY, toSceneZ } from '../layout'
+import { nestOffset } from '../nest'
 import { metalness } from '../quality'
 import { sceneProbe } from '../sceneProbe'
-
-const deviceMaps = new WeakMap<object, Map<string, DeviceSnapshot>>()
-
-function deviceMap(snapshot: { devices: DeviceSnapshot[] }): Map<string, DeviceSnapshot> {
-  let map = deviceMaps.get(snapshot)
-  if (!map) {
-    map = new Map(snapshot.devices.map((d) => [d.id, d]))
-    deviceMaps.set(snapshot, map)
-  }
-  return map
-}
 
 /** Geometry shared by every device: a moulded QFP-style package with gull-wing leads and a status marking. */
 function useDeviceGeometry() {
@@ -30,10 +19,10 @@ function useDeviceGeometry() {
     for (let i = 0; i < 8; i++) {
       const o = -0.0675 + i * 0.0193
       for (const [x, z, rx, rz] of [
-        [o, 0.087, 0.026, 0.03],
-        [o, -0.087, 0.026, 0.03],
-        [0.087, o, 0.03, 0.026],
-        [-0.087, o, 0.03, 0.026],
+        [o, 0.083, 0.026, 0.028],
+        [o, -0.083, 0.026, 0.028],
+        [0.083, o, 0.028, 0.026],
+        [-0.083, o, 0.028, 0.026],
       ] as const) {
         const g = new THREE.BoxGeometry(rx, 0.004, rz)
         g.translate(x, -0.006, z)
@@ -65,26 +54,20 @@ type Geo = ReturnType<typeof useDeviceGeometry>
 function DeviceMesh({ id, geo }: { id: string; geo: Geo }) {
   const group = useRef<THREE.Group>(null)
   const mat = useRef<THREE.MeshStandardMaterial>(null)
-  const initialised = useRef(false)
 
-  useFrame(({ clock }, dt) => {
-    const snap = getLatestSnapshot()
+  useFrame(({ clock }) => {
     const g = group.current
-    if (!snap || !g) return
-    const d = deviceMap(snap).get(id)
-    g.visible = d !== undefined && d.status !== 'Purged'
+    if (!g) return
+    const d = motion.device(id)
+    g.visible = d !== null && d.status !== 'Purged'
     if (!d) return
-    const tx = toSceneX(d.x)
-    const ty = toSceneY(d.z)
-    const tz = toSceneZ(d.y)
-    if (!initialised.current) {
-      g.position.set(tx, ty, tz)
-      initialised.current = true
-    } else {
-      g.position.x = THREE.MathUtils.damp(g.position.x, tx, 26, dt)
-      g.position.y = THREE.MathUtils.damp(g.position.y, ty, 26, dt)
-      g.position.z = THREE.MathUtils.damp(g.position.z, tz, 26, dt)
-    }
+    const onNest = d.location === 'Stage'
+    g.position.set(
+      toSceneX(d.x) + (onNest ? nestOffset.x : 0),
+      toSceneY(d.z),
+      toSceneZ(d.y) + (onNest ? nestOffset.z : 0),
+    )
+    g.rotation.x = d.tilt
     if (mat.current) {
       mat.current.color.set(DEVICE_COLOR[d.status])
       const held = d.status === 'Held'
@@ -98,7 +81,7 @@ function DeviceMesh({ id, geo }: { id: string; geo: Geo }) {
   })
 
   return (
-    <group ref={group} visible={false}>
+    <group ref={group} name={`device:${id}`} visible={false}>
       <mesh geometry={geo.body} castShadow>
         <meshStandardMaterial color="#17191c" metalness={0.15} roughness={0.55} />
       </mesh>
@@ -117,7 +100,7 @@ function DeviceMesh({ id, geo }: { id: string; geo: Geo }) {
   )
 }
 
-/** One mesh per device id in the authoritative snapshot; positions are read from the live snapshot each frame. */
+/** One mesh per device id in the authoritative snapshot; positions are read from the recorded motion each frame. */
 export function Devices() {
   const ids = useMachineStore((s) => s.view?.devices.map((d) => d.id).join(',') ?? '')
   const geo = useDeviceGeometry()

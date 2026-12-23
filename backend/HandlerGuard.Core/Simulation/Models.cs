@@ -53,6 +53,26 @@ public sealed record DeviceSnapshot(
 
 public sealed record ArmSnapshot(double X, double Z, bool VacuumOn, string? CarryingDeviceId);
 
+/// <summary>
+/// Where every moving part was at the end of one tick. A snapshot carries all ticks since the previous one, so a viewer can follow the
+/// real path at any simulation speed instead of guessing a straight line between two snapshots.
+/// </summary>
+public sealed record MotionFrame(
+    double T,
+    double ArmX,
+    double ArmZ,
+    bool VacuumOn,
+    bool Inspecting,
+    double TrayX,
+    double TrayY,
+    double ContactorSlide,
+    double ContactorPress,
+    double GateAngle,
+    MovingDevice? Device);
+
+/// <summary>The one device that is not lying in the tray, in a bin or on the deck. <c>Tilt</c> is in radians about the X axis.</summary>
+public sealed record MovingDevice(string Id, DeviceLocation Location, DeviceStatus Status, double X, double Y, double Z, double Tilt);
+
 public sealed record TraySnapshot(int TrayNumber, double OffsetX, double OffsetY, int Remaining, int Capacity);
 
 public sealed record ComponentSnapshot(ComponentId Id, ComponentStatus Status, string? Detail);
@@ -82,13 +102,14 @@ public sealed record MachineSnapshot(
     ArmSnapshot Arm,
     TraySnapshot Tray,
     SortGatePosition SortGate,
-    bool SocketLidClosed,
+    bool ContactorEngaged,
     IReadOnlyList<ComponentSnapshot> Components,
     IReadOnlyList<DeviceSnapshot> Devices,
     IReadOnlyList<AlarmInfo> ActiveAlarms,
     CounterSnapshot Counters,
     RecoverySnapshot? Recovery,
-    ActiveFaultInfo? InjectedFault);
+    ActiveFaultInfo? InjectedFault,
+    IReadOnlyList<MotionFrame> Motion);
 
 /// <summary>Operator-visible description of the fault scenario currently injected on the test bench.</summary>
 public sealed record ActiveFaultInfo(string Type, double InjectedAtSimTime, bool RecoveryFailsOnce);

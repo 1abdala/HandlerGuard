@@ -39,8 +39,8 @@ persisted and auditable.
 - **Three reproducible faults**: vacuum leak, axis positioning drift, vision inspection timeout. Each has a defined
   ramp, warning then fault alarms, an expected diagnosis and a recovery. "Normal operation" is the default scenario.
 - **Interactive 3D twin** (plain Three.js / React Three Fiber, no model files): aluminium-frame handler with enclosure,
-  guards, signal tower, tray stages, gantry arm with vacuum nozzle, positioning stage with vision camera, hinged test
-  socket, tilting sort gate and pass/fail drawers. Moving parts, lamps, fault highlights and the signal tower read only
+  guards, signal tower, tray stages, gantry arm with vacuum nozzle, positioning stage with vision camera, test
+  socket with a sliding contactor, tilting sort gate and pass/fail drawers. Moving parts, lamps, fault highlights and the signal tower read only
   the backend snapshot; conveyors and cabling are static hardware. Camera presets focus each station. See
   [docs/3D-TWIN.md](docs/3D-TWIN.md).
 - **Monitoring dashboard**: station-health row (five stations, status taken from the simulator), live telemetry tiles

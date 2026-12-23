@@ -38,7 +38,7 @@ test.describe('3D digital twin follows the simulator', () => {
       Loading: (s) => expect(s.arm.z).toBeLessThan(5),
       Picking: (s) => expect(s.stepId).toMatch(/PickDescend|VacuumGrip|PickAscend/),
       Moving: (s) => expect(s.devices.length).toBeGreaterThan(0),
-      Testing: (s) => expect(s.socketLidClosed).toBe(true),
+      Testing: (s) => expect(s.stepId).toBe('Test'),
       Sorting: (s) => expect(['Neutral', 'Pass', 'Fail']).toContain(s.sortGate),
     }
 
@@ -64,7 +64,7 @@ test.describe('3D digital twin follows the simulator', () => {
     // Slow motion so the release/slide window (~1 s of simulated time) is long enough to pause inside it.
     await request.post('/api/simulation/speed', { data: { multiplier: 0.5 } })
     await page.getByRole('button', { name: /Start simulation/ }).click()
-    const s = await pauseWhen(request, (x) => x.sortGate !== 'Neutral')
+    const s = await pauseWhen(request, (x) => Math.abs(x.motion[x.motion.length - 1].gateAngle) > 0.3)
     expect(['Pass', 'Fail']).toContain(s.sortGate)
     await waitForPageToCatchUp(page, s.simTime)
     await expectSceneMatchesSnapshot(page)

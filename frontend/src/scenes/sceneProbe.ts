@@ -7,7 +7,9 @@ export interface SceneProbe {
   armXmm: number
   armZmm: number
   tipY: number
-  lidAngle: number
+  /** Contactor position: 0 = parked / plunger up, 1 = above the socket / pressing. */
+  contactorSlide: number
+  contactorPress: number
   gateAngle: number
   trayOffsetXmm: number
   deviceMeshes: number
@@ -27,7 +29,8 @@ export const sceneProbe: SceneProbe = {
   armXmm: 0,
   armZmm: 0,
   tipY: 0,
-  lidAngle: 0,
+  contactorSlide: 0,
+  contactorPress: 0,
   gateAngle: 0,
   trayOffsetXmm: 0,
   deviceMeshes: 0,

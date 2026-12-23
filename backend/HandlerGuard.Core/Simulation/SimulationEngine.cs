@@ -16,6 +16,9 @@ public sealed partial class SimulationEngine
     private const int TrayColumns = 4;
     private const double TrayPitch = 22;
 
+    /// <summary>Longer than the most ticks one real-time step can run (0.5 s of catch-up at 8x).</summary>
+    private const int MaxMotionFrames = 64;
+
     private readonly SimulationOptions _o;
     private readonly Func<DateTimeOffset> _clock;
     private readonly IReadOnlyList<StepDef> _steps;
@@ -200,8 +203,10 @@ public sealed partial class SimulationEngine
 
                 break;
             case MachineState.Faulted:
+                AdvanceSlidingDevice(dt);
                 break;
             case MachineState.Recovering:
+                AdvanceSlidingDevice(dt);
                 AdvanceRecovery(dt);
                 break;
             default:
@@ -214,11 +219,15 @@ public sealed partial class SimulationEngine
         {
             EvaluateMonitors(sample, dt);
         }
+
+        UpdateGate(dt);
+        RecordMotion();
     }
 
     // ----- Snapshot -----
 
-    public MachineSnapshot GetSnapshot()
+    /// <param name="motionAfter">Include the motion of every tick after this sequence number; by default only the current position.</param>
+    public MachineSnapshot GetSnapshot(long? motionAfter = null)
     {
         var devices = new List<DeviceSnapshot>();
         foreach (var d in _tray)
@@ -250,13 +259,14 @@ public sealed partial class SimulationEngine
             new ArmSnapshot(_armX, _armZ, _vacuumCommand, _current is { Location: DeviceLocation.Gripper } ? _current.Id : null),
             new TraySnapshot(_trayNumber, _trayOffsetX, _trayOffsetY, _tray.Count, _o.TrayCapacity),
             _gate,
-            _lidClosed,
+            _contactorPress >= 1,
             BuildComponents(),
             devices,
             _alarms.Active,
             Counters,
             _recovery is null ? null : _recovery.ToSnapshot(),
-            InjectedFault);
+            InjectedFault,
+            MotionSince(motionAfter ?? _sequence - 1));
     }
 
     // ----- Helpers shared by partial files -----

@@ -126,8 +126,19 @@ public sealed partial class SimulationEngine
         var homing = Math.Clamp(run.Elapsed / Math.Max(1.0, run.Definition.Steps[0].DurationSec), 0, 1);
         if (run.StepIndex == 0)
         {
-            _armX = Lerp(run.StartX, _o.TrayX, Smooth(homing));
-            _armZ = Lerp(run.StartZ, 0, Smooth(homing));
+            // Straight up first, then sideways: the arm may have stopped inside a station.
+            _armZ = Lerp(run.StartZ, 0, Smooth(Math.Clamp(homing / 0.4, 0, 1)));
+            _armX = Lerp(run.StartX, _o.TrayX, Smooth(Math.Clamp((homing - 0.4) / 0.6, 0, 1)));
+        }
+
+        // A contactor that stopped during a test lifts its plunger, then parks.
+        if (_contactorPress > 0)
+        {
+            _contactorPress = Math.Max(0, _contactorPress - (dt / 0.2));
+        }
+        else
+        {
+            _contactorSlide = Math.Max(0, _contactorSlide - (dt / 0.3));
         }
 
         _vacuumCommand = run.Definition.Action == RecoveryAction.ReplaceVacuumCup && run.StepIndex >= 2;
@@ -178,7 +189,7 @@ public sealed partial class SimulationEngine
         }
 
         _consecutivePickFails = 0;
-        _lidClosed = false;
+        _contactorSlide = _contactorPress = 0;
         _gate = SortGatePosition.Neutral;
         var faultName = _injected is null ? "fault" : FaultCatalog.Get(_injected.Type).DisplayName;
         _injected = null;

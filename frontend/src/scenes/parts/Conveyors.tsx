@@ -57,7 +57,7 @@ const buildRight = (b: Builder) => conveyor(b, 4.1, 5.45, 0, 1, [4.9])
 /** Tray infeed (left) and output conveyor (right), standing through openings in the end guards. */
 export function Conveyors() {
   return (
-    <group>
+    <group name="conveyor">
       <Static build={buildLeft} />
       <Static build={buildRight} />
       <ContactShadow position={[-5.0, FLOOR_Y + 0.006, -1.3]} size={[3.0, 1.6]} opacity={0.4} />

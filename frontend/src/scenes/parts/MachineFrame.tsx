@@ -169,7 +169,7 @@ export function MachineFrame({ layout }: { layout: Layout }) {
     { x: toSceneX(layout.gateX), label: 'Sort / output' },
   ]
   return (
-    <group>
+    <group name="frame">
       <Static build={buildFrame} />
       <Badge />
       <StackLight />

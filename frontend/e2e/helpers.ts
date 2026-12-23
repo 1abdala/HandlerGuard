@@ -53,17 +53,19 @@ export interface Snapshot {
   simTime: number
   arm: { x: number; z: number; vacuumOn: boolean }
   sortGate: string
-  socketLidClosed: boolean
+  contactorEngaged: boolean
   tray: { offsetX: number }
   devices: Array<{ id: string }>
   components: Array<{ id: string; status: string }>
   activeAlarms: Array<{ code: string; severity: string }>
+  motion: Array<{ contactorSlide: number; contactorPress: number; gateAngle: number }>
 }
 export interface Scene {
   frames: number
   armXmm: number
   armZmm: number
-  lidAngle: number
+  contactorSlide: number
+  contactorPress: number
   gateAngle: number
   trayOffsetXmm: number
   signal: 'off' | 'green' | 'amber' | 'red'
@@ -96,13 +98,13 @@ export async function expectSceneMatchesSnapshot(
       const s = hg.snapshot()
       const sc = hg.scene()
       if (!s) return false
-      const lidOk = Math.abs(sc.lidAngle - (s.socketLidClosed ? 0 : 1.3)) < 0.06
-      const gateTarget = s.sortGate === 'Pass' ? 0.42 : s.sortGate === 'Fail' ? -0.42 : 0
+      const m = s.motion[s.motion.length - 1]
       return (
         Math.abs(sc.armXmm - s.arm.x) < t &&
         Math.abs(sc.armZmm - s.arm.z) < t &&
-        lidOk &&
-        Math.abs(sc.gateAngle - gateTarget) < 0.04
+        Math.abs(sc.contactorSlide - m.contactorSlide) < 0.02 &&
+        Math.abs(sc.contactorPress - m.contactorPress) < 0.02 &&
+        Math.abs(sc.gateAngle - m.gateAngle) < 0.02
       )
     },
     tol,

@@ -45,7 +45,7 @@ public sealed class SemanticKernelNarrator : ILlmNarrator
         - You may call the provided tools to check evidence. Only state numbers, alarm codes and facts that appear in the diagnosis or in tool results. Never invent measurements, alarms or test results.
         - If the evidence is insufficient or ambiguous, say so plainly.
         - Never claim an action was executed. You can only recommend; a human operator must approve any recovery.
-        - Write 3-5 short sentences of plain text: what happened, the key evidence with its numbers, the likely cause, and the recommended action. No markdown, no chain-of-thought.
+        - Write 1-3 short sentences of plain text saying why the evidence points to this cause. The measurements, alarms and recommended action are shown next to your text, so do not list them again. No markdown, no chain-of-thought.
         """;
 
     private readonly LlmOptions _options;

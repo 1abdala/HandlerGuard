@@ -108,6 +108,26 @@ export interface RecoverySnapshot {
   attempt: number
 }
 
+/** The one device that is not lying in the tray, in a bin or on the deck. `tilt` is in radians about the X axis. */
+export interface MovingDevice extends DeviceSnapshot {
+  tilt: number
+}
+
+/** Where every moving part was at the end of one simulator tick (mm, radians; contactor values run from 0 to 1). */
+export interface MotionFrame {
+  t: number
+  armX: number
+  armZ: number
+  vacuumOn: boolean
+  inspecting: boolean
+  trayX: number
+  trayY: number
+  contactorSlide: number
+  contactorPress: number
+  gateAngle: number
+  device: MovingDevice | null
+}
+
 export interface MachineSnapshot {
   sequence: number
   sessionNumber: number
@@ -122,7 +142,7 @@ export interface MachineSnapshot {
   arm: { x: number; z: number; vacuumOn: boolean; carryingDeviceId: string | null }
   tray: { trayNumber: number; offsetX: number; offsetY: number; remaining: number; capacity: number }
   sortGate: SortGatePosition
-  socketLidClosed: boolean
+  contactorEngaged: boolean
   components: ComponentSnapshot[]
   devices: DeviceSnapshot[]
   activeAlarms: AlarmInfo[]
@@ -136,6 +156,8 @@ export interface MachineSnapshot {
   }
   recovery: RecoverySnapshot | null
   injectedFault: { type: FaultType; injectedAtSimTime: number; recoveryFailsOnce: boolean } | null
+  /** Every tick since the previous snapshot. */
+  motion: MotionFrame[]
 }
 
 export interface MachineConfig {

@@ -21,6 +21,7 @@ public sealed class SimulationBackgroundService : BackgroundService
     private readonly IEnumerable<IMachineSnapshotObserver> _observers;
     private readonly ILogger<SimulationBackgroundService> _logger;
     private long _lastSentVersion = -1;
+    private long _lastSentSequence;
 
     public SimulationBackgroundService(
         SimulationHost host,
@@ -101,8 +102,10 @@ public sealed class SimulationBackgroundService : BackgroundService
             return;
         }
 
-        var snapshot = _host.GetSnapshot();
+        // After a reset the sequence starts again below the last one sent; the snapshot then carries just the current position.
+        var snapshot = _host.GetSnapshot(_lastSentSequence);
         _lastSentVersion = version;
+        _lastSentSequence = snapshot.Sequence;
         await _hub.Clients.All.SendAsync(HubEvents.Snapshot, snapshot, ct).ConfigureAwait(false);
         foreach (var observer in _observers)
         {
