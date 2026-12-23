@@ -341,19 +341,17 @@ names and once with them hidden. Nothing was tuned for it.
 > altered the simulated arm timing slightly (it now rises faster after placing a device), which affects axis position and
 > motor current. The faults, alarm limits and the model's prompt stayed the same.
 
-| Alarm names | Right | Wrong | Unsure | Failed | Evidence fully supports the answer | Only partly | Median time |
-|---|---|---|---|---|---|---|---|
-| Visible | 30 of 30 | 0 | 0 | 0 | 21 | 9 | 29 s |
-| Hidden | 30 of 30 | 0 | 0 | 0 | 22 | 8 | 38 s |
+| Alarm names | Right | Wrong | Unsure | Failed | Median time |
+|---|---|---|---|---|---|
+| Visible | 30 of 30 | 0 | 0 | 0 | 29 s |
+| Hidden | 30 of 30 | 0 | 0 | 0 | 38 s |
 
 - **Do not read this as "100% accurate".** The three simulated faults are easy to tell apart, and each raises one clear
   signal. With hidden alarm names the model still saw which component raised the alarm. The rules also got 60 of 60.
 - **It was never tested on unclear cases**, so nothing is known about how it handles them. It said "high" confidence every
   time, which therefore tells you nothing.
-- **Explanations are weaker than the answers.** Every number was real, but 17 answers also contained a poor argument. Nine
-  took a vacuum that was merely switched off at that moment as a sign of a leak. Four misreported an average. Four made
-  another claim that the data does not support. Many vision answers also speak of a timeout, although the camera was only slow.
-- The evidence was judged by an AI assistant (Claude) with rules written beforehand, not by an independent person.
+- **"Right" means only that it named the right cause.** The explanations are not scored here, and they can contain weak
+  arguments even when the cause is right.
 - One run was interrupted by Windows standby and is left out of the times. The slowest other run took 95 s.
 
 `.\scripts\evaluate-model.ps1` repeats the measurement.
