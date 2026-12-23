@@ -14,8 +14,9 @@ namespace HandlerGuard.Infrastructure.Monitoring;
 
 /// <summary>
 /// Watches the running machine and the backend. Detection is plain code on a queue, so it never delays the simulation.
-/// Each incident gets one investigation: rules first, then the model, then one email; a warning that becomes a fault gets
-/// the rules again and one follow-up email. It can lead to a pending proposal, never to a recovery.
+/// Each incident gets one investigation by the rules and one by the model, side by side. The email goes out as soon as the
+/// rules finish. Another one follows only if the warning becomes a fault, or if the model later disagrees with the rules.
+/// It can lead to a pending proposal, never to a recovery.
 /// </summary>
 public sealed class IncidentMonitor : BackgroundService, IMachineEventHandler, IMachineSnapshotObserver
 {
@@ -177,7 +178,7 @@ public sealed class IncidentMonitor : BackgroundService, IMachineEventHandler, I
     private async Task EscalateAsync(OpenIncident open, IncidentChange change, CancellationToken ct)
     {
         // Set before the severity is stored: an email that is still being prepared and sees "Fault" then also sees these
-        // rules, waits for them and reports the fault itself.
+        // rules, waits for them and reports the fault itself, so no follow-up is needed.
         open.Rules = Then(open.Rules, () => RunRulesAsync(open.Id, ct), ct);
         _work.Add(open.Rules);
         await _store.UpdateAsync(
@@ -198,8 +199,8 @@ public sealed class IncidentMonitor : BackgroundService, IMachineEventHandler, I
     {
         incident.Rules = Then(Task.CompletedTask, () => RunRulesAsync(incident.Id, ct), ct);
         var model = Then(Task.CompletedTask, () => RunModelAsync(incident.Id, frozen, backendErrors, ct), ct);
-        incident.FirstEmail = Then(model, () => SendFirstAsync(incident, ct), ct);
-        _work.AddRange([incident.Rules, incident.FirstEmail]);
+        incident.FirstEmail = Then(incident.Rules, () => SendFirstAsync(incident, ct), ct);
+        _work.AddRange([incident.Rules, incident.FirstEmail, Then(Task.WhenAll(model, incident.FirstEmail), () => SendDisagreementAsync(incident, ct), ct)]);
     }
 
     private async Task RunRulesAsync(int id, CancellationToken ct)
@@ -315,7 +316,8 @@ public sealed class IncidentMonitor : BackgroundService, IMachineEventHandler, I
     {
         var dto = await ReadWithLatestRulesAsync(incident, ct).ConfigureAwait(false);
         incident.FirstEmailReportedFault = dto.Severity == nameof(IncidentSeverity.Fault);
-        var (status, error) = await SendAsync(dto, followUp: false, ct).ConfigureAwait(false);
+        incident.DisagreementReported = Disagrees(dto);
+        var (status, error) = await SendAsync(dto, IncidentEmailKind.First, ct).ConfigureAwait(false);
         await _store.UpdateAsync(incident.Id, r => (r.Email, r.EmailAt, r.EmailError) = (status, _time.GetUtcNow(), error), ct).ConfigureAwait(false);
         await _store.AuditAsync(incident.Id, $"IncidentEmail{status}", error, ct).ConfigureAwait(false);
     }
@@ -327,12 +329,47 @@ public sealed class IncidentMonitor : BackgroundService, IMachineEventHandler, I
             return;
         }
 
-        await _store.UpdateAsync(incident.Id, r => r.FollowUp = EmailStatus.Pending, ct).ConfigureAwait(false);
-        var dto = await ReadWithLatestRulesAsync(incident, ct).ConfigureAwait(false);
-        var (status, error) = await SendAsync(dto, followUp: true, ct).ConfigureAwait(false);
-        await _store.UpdateAsync(incident.Id, r => (r.FollowUp, r.FollowUpAt, r.FollowUpError) = (status, _time.GetUtcNow(), error), ct).ConfigureAwait(false);
-        await _store.AuditAsync(incident.Id, $"IncidentFollowUp{status}", error, ct).ConfigureAwait(false);
+        await incident.MailGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await _store.UpdateAsync(incident.Id, r => r.FollowUp = EmailStatus.Pending, ct).ConfigureAwait(false);
+            var dto = await ReadWithLatestRulesAsync(incident, ct).ConfigureAwait(false);
+            incident.DisagreementReported |= Disagrees(dto);
+            var (status, error) = await SendAsync(dto, IncidentEmailKind.BecameFault, ct).ConfigureAwait(false);
+            await _store.UpdateAsync(incident.Id, r => (r.FollowUp, r.FollowUpAt, r.FollowUpError) = (status, _time.GetUtcNow(), error), ct).ConfigureAwait(false);
+            await _store.AuditAsync(incident.Id, $"IncidentFollowUp{status}", error, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            incident.MailGate.Release();
+        }
     }
+
+    /// <summary>Runs once, after the model finished. Silent unless it disagrees and no earlier email of this incident said so.</summary>
+    private async Task SendDisagreementAsync(OpenIncident incident, CancellationToken ct)
+    {
+        await incident.MailGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var dto = await ReadWithLatestRulesAsync(incident, ct).ConfigureAwait(false);
+            if (incident.DisagreementReported || !Disagrees(dto))
+            {
+                return;
+            }
+
+            incident.DisagreementReported = true;
+            await _store.UpdateAsync(incident.Id, r => r.Disagreement = EmailStatus.Pending, ct).ConfigureAwait(false);
+            var (status, error) = await SendAsync(dto, IncidentEmailKind.ModelDisagrees, ct).ConfigureAwait(false);
+            await _store.UpdateAsync(incident.Id, r => (r.Disagreement, r.DisagreementAt, r.DisagreementError) = (status, _time.GetUtcNow(), error), ct).ConfigureAwait(false);
+            await _store.AuditAsync(incident.Id, $"IncidentDisagreement{status}", error, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            incident.MailGate.Release();
+        }
+    }
+
+    private static bool Disagrees(IncidentDto dto) => dto.Comparison == nameof(DiagnosisComparison.Disagree);
 
     private async Task<IncidentDto> ReadWithLatestRulesAsync(OpenIncident incident, CancellationToken ct)
     {
@@ -348,14 +385,14 @@ public sealed class IncidentMonitor : BackgroundService, IMachineEventHandler, I
         }
     }
 
-    private async Task<(EmailStatus Status, string? Error)> SendAsync(IncidentDto dto, bool followUp, CancellationToken ct)
+    private async Task<(EmailStatus Status, string? Error)> SendAsync(IncidentDto dto, IncidentEmailKind kind, CancellationToken ct)
     {
         if (!_email.IsConfigured)
         {
             return (EmailStatus.NotConfigured, null);
         }
 
-        var result = await _email.SendAsync(IncidentEmail.Compose(dto, followUp), ct).ConfigureAwait(false);
+        var result = await _email.SendAsync(IncidentEmail.Compose(dto, kind), ct).ConfigureAwait(false);
         return result.Sent ? (EmailStatus.Sent, null) : (EmailStatus.Failed, result.Error);
     }
 
@@ -396,5 +433,10 @@ public sealed class IncidentMonitor : BackgroundService, IMachineEventHandler, I
         public Task FirstEmail { get; set; } = Task.CompletedTask;
 
         public bool FirstEmailReportedFault { get; set; }
+
+        /// <summary>Later emails of one incident are prepared one at a time, so the same disagreement is not reported twice.</summary>
+        public SemaphoreSlim MailGate { get; } = new(1, 1);
+
+        public bool DisagreementReported { get; set; }
     }
 }

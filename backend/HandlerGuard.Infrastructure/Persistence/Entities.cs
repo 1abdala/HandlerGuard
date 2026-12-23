@@ -309,4 +309,11 @@ public class IncidentRecord
     public DateTimeOffset? FollowUpAt { get; set; }
 
     public string? FollowUpError { get; set; }
+
+    /// <summary>The extra email sent when the model finishes after the earlier ones and disagrees with the rules.</summary>
+    public EmailStatus Disagreement { get; set; }
+
+    public DateTimeOffset? DisagreementAt { get; set; }
+
+    public string? DisagreementError { get; set; }
 }

@@ -123,7 +123,7 @@ tick loop ─► queue ─► AnomalyDetector ─► IncidentTracker (confirm, j
                                               └► incident ─┬► rules on live data ─► report ─► pending proposal
                                                            ├► ModelDiagnoser on a frozen copy (6 reading tools)
                                                            ├► DiagnosisComparer: agree / disagree / unsure / rules only
-                                                           └► one email, one follow-up on escalation
+                                                           └► email when the rules finish; another on escalation or a late disagreement
 ```
 
 - `AnomalyDetector` and `IncidentTracker` (Core) are pure code, fed by one reader, so they never delay the simulation.

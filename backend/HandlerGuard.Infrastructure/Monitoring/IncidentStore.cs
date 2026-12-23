@@ -33,7 +33,8 @@ public sealed record IncidentDto(
     string Comparison,
     bool NeedsReview,
     EmailDto Email,
-    EmailDto FollowUp);
+    EmailDto FollowUp,
+    EmailDto Disagreement);
 
 /// <summary>Persists incidents, records them in the audit log and tells connected clients.</summary>
 public sealed class IncidentStore
@@ -113,7 +114,7 @@ public sealed class IncidentStore
     public async Task CloseInterruptedAsync(DateTimeOffset now, CancellationToken ct)
     {
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
-        foreach (var r in await db.Incidents.Where(x => x.Status == IncidentStatus.Open || x.ModelJson == null || x.Email == EmailStatus.Pending || x.FollowUp == EmailStatus.Pending).ToListAsync(ct).ConfigureAwait(false))
+        foreach (var r in await db.Incidents.Where(x => x.Status == IncidentStatus.Open || x.ModelJson == null || x.Email == EmailStatus.Pending || x.FollowUp == EmailStatus.Pending || x.Disagreement == EmailStatus.Pending).ToListAsync(ct).ConfigureAwait(false))
         {
             if (r.Status == IncidentStatus.Open)
             {
@@ -132,6 +133,11 @@ public sealed class IncidentStore
             if (r.FollowUp == EmailStatus.Pending)
             {
                 (r.FollowUp, r.FollowUpError) = (EmailStatus.Failed, "The application stopped before the email was sent.");
+            }
+
+            if (r.Disagreement == EmailStatus.Pending)
+            {
+                (r.Disagreement, r.DisagreementError) = (EmailStatus.Failed, "The application stopped before the email was sent.");
             }
         }
 
@@ -190,7 +196,8 @@ public sealed class IncidentStore
             r.Comparison,
             r.NeedsReview,
             new EmailDto(r.Email.ToString(), r.EmailAt, r.EmailError),
-            new EmailDto(r.FollowUp.ToString(), r.FollowUpAt, r.FollowUpError));
+            new EmailDto(r.FollowUp.ToString(), r.FollowUpAt, r.FollowUpError),
+            new EmailDto(r.Disagreement.ToString(), r.DisagreementAt, r.DisagreementError));
 
     private async Task<IncidentDto> NotifyAsync(int id, CancellationToken ct)
     {

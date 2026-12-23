@@ -286,8 +286,8 @@ The agent runs whenever the app runs. Nothing needs to be configured; the model 
    of the data taken when the incident opened, with at most 8 tool calls and a time limit.
 4. **Compare.** The **Incidents** tab shows both. If they disagree, the incident is flagged for you. If the model is off,
    slow, down or gives an unusable answer, the rules carry on alone.
-5. **Email.** One per incident, plus one follow-up if an early warning becomes a fault after the first email went out. If
-   the machine stops while the model is still working, you get a single email about the fault.
+5. **Email.** One per incident, sent as soon as the rules finish; it does not wait for the model. You get another only if
+   an early warning you were told about becomes a fault, or if the model finishes later and disagrees with the rules.
 
 It never repairs anything. Every recovery still needs your approval in the app.
 
@@ -311,13 +311,25 @@ It never repairs anything. Every recovery still needs your approval in the app.
 HandlerGuard reads the real context size from Ollama after each run and warns in the incident if it is below 8192. With an
 endpoint but no model name it uses `qwen3:4b`.
 
-**Speed.** The default time limit is 120 seconds (`HANDLERGUARD_Monitor__ModelTimeoutSeconds`). On the development laptop
-(RTX 3050, 4 GB) `qwen3:4b` is slower than that: it always reasons at length first, even with reasoning effort `none`. Two
-trial runs with the 120 s limit both timed out, and the one trial diagnosis completed with a 10-minute limit was right but
-took 464 seconds. On such a computer, expect the rules to work alone unless you raise the limit. The email waits for the
-model, up to the limit.
+**Speed.** The model is slow on the development laptop (RTX 3050, 4 GB). One diagnosis per fault, all with readable alarm
+names, 8192 tokens of context and a longer time limit:
 
-**Accuracy has not been measured yet.** One finished run says nothing about how often the model is right.
+| Setting | Vacuum leak | Axis drift | Vision timeout |
+|---|---|---|---|
+| As above (45% on the CPU, computer busy) | 464 s | not finished | not finished |
+| `PARAMETER num_gpu 34` added to the Modelfile (15% on the CPU) | 174 s | 195 s | 116 s |
+| The same, with a template that closes the thinking block | 74 s | 124 s | 138 s |
+
+- **It always reasons at length.** On Ollama, `qwen3:4b` is the same file as `qwen3:4b-thinking`. Reasoning effort `none`
+  or a changed template only moves the reasoning into the visible answer.
+- **It does not fit into 4 GB.** `ollama ps` shows how much runs on the CPU. `num_gpu 34` left only about 130 MB of
+  graphics memory free, so other programs can make it fail.
+
+The default limit is 120 seconds (`HANDLERGUARD_Monitor__ModelTimeoutSeconds`, at most 600). After that the rules stand
+alone. The email never waits for the model.
+
+**Accuracy has not been measured yet.** All seven finished trial diagnoses were right, but they are one simulated case
+per fault, which says little about how often the model is right.
 `.\scripts\evaluate-model.ps1` measures it: three faults, ten runs each, with and without readable alarm names.
 
 ### Email

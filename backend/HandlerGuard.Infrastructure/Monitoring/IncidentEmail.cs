@@ -5,19 +5,38 @@ using HandlerGuard.Infrastructure.Email;
 
 namespace HandlerGuard.Infrastructure.Monitoring;
 
+public enum IncidentEmailKind
+{
+    First,
+
+    /// <summary>The first email reported a warning and the machine has stopped since.</summary>
+    BecameFault,
+
+    /// <summary>The model finished after the earlier emails and contradicts the rules.</summary>
+    ModelDisagrees,
+}
+
 /// <summary>Plain-text incident mail. It contains no links: a recovery can only be approved in the application.</summary>
 public static class IncidentEmail
 {
-    public static EmailMessage Compose(IncidentDto i, bool followUp)
+    public static EmailMessage Compose(IncidentDto i, IncidentEmailKind kind)
     {
         var fault = i.Severity == "Fault";
         var what = i.Kind == "Backend" ? "Backend error" : fault ? "Machine fault" : "Early warning";
-        var subject = followUp
-            ? $"[HandlerGuard] Incident {i.Id} is now a machine fault"
-            : $"[HandlerGuard] {what} (incident {i.Id})";
+        var subject = kind switch
+        {
+            IncidentEmailKind.BecameFault => $"[HandlerGuard] Incident {i.Id} is now a machine fault",
+            IncidentEmailKind.ModelDisagrees => $"[HandlerGuard] Incident {i.Id}: the language model disagrees with the rules",
+            _ => $"[HandlerGuard] {what} (incident {i.Id})",
+        };
         var b = new StringBuilder();
         b.AppendLine("HandlerGuard - SIMULATED test handler. No real machine is involved.").AppendLine();
-        b.AppendLine(followUp ? "The early warning you were told about has become a fault: the machine has stopped." : $"{what} detected.");
+        b.AppendLine(kind switch
+        {
+            IncidentEmailKind.BecameFault => "The early warning you were told about has become a fault: the machine has stopped.",
+            IncidentEmailKind.ModelDisagrees => "The language model has finished and comes to a different conclusion than the rules you were told about.",
+            _ => $"{what} detected.",
+        });
         b.AppendLine(CultureInfo.InvariantCulture, $"Incident {i.Id}, opened {i.OpenedAt.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC, now {i.Status.ToLowerInvariant()}{(i.CloseReason is null ? string.Empty : $" ({i.CloseReason})")}.");
         if (i.NeedsReview)
         {
@@ -53,9 +72,13 @@ public static class IncidentEmail
                 b.AppendLine(CultureInfo.InvariantCulture, $"  {m.Explanation}");
             }
         }
+        else if (i.Model is null)
+        {
+            b.AppendLine("  Not finished yet. You get another email only if it disagrees with the rules; the app shows it either way.");
+        }
         else
         {
-            b.AppendLine(CultureInfo.InvariantCulture, $"  None: {i.Model?.Note ?? "it has not finished."} The rules stand alone.");
+            b.AppendLine(CultureInfo.InvariantCulture, $"  None: {i.Model.Note} The rules stand alone.");
         }
 
         b.AppendLine().AppendLine(i.ProposalId is null

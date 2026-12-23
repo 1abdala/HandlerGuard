@@ -256,6 +256,7 @@ export interface Incident {
   needsReview: boolean
   email: IncidentEmail
   followUp: IncidentEmail
+  disagreement: IncidentEmail
 }
 
 export interface MonitorStatus {

@@ -227,6 +227,15 @@ namespace HandlerGuard.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Disagreement")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("DisagreementAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DisagreementError")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(20)

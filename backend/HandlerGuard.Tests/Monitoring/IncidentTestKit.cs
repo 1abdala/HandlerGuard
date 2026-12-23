@@ -85,12 +85,13 @@ internal static class IncidentTestKit
             return await SettledAsync();
         }
 
-        /// <summary>The newest incident once rules, model and email are all finished.</summary>
+        /// <summary>The newest incident once rules, model and emails are all finished.</summary>
         public Task<JsonElement> SettledAsync() => WaitAsync(i =>
             i.GetProperty("severity").GetString() == "Fault"
             && i.GetProperty("proposalId").ValueKind == JsonValueKind.Number
             && i.GetProperty("comparison").GetString() != "Pending"
-            && Status(i, "email") is not "Pending" && Status(i, "followUp") is not "Pending");
+            && Status(i, "email") is not "Pending" && Status(i, "followUp") is not "Pending"
+            && Status(i, "disagreement") is not "Pending");
 
         public async Task<JsonElement> WaitAsync(Func<JsonElement, bool> done, int seconds = 45)
         {

@@ -51,6 +51,7 @@ const incident = (over: Partial<Incident> = {}): Incident => ({
   needsReview: false,
   email: { status: 'Sent', at: '2026-12-23T04:01:00Z', error: null },
   followUp: mail,
+  disagreement: mail,
   ...over,
 })
 const show = (...incidents: Incident[]) => {
@@ -90,6 +91,16 @@ describe('IncidentsPanel', () => {
     )
     expect(screen.getByTestId('incident-review')).toHaveTextContent('disagree')
     expect(screen.getByTestId('incident-model')).toHaveTextContent('Axis positioning drift')
+  })
+
+  it('shows the extra email about a late disagreement', () => {
+    show(
+      incident({
+        comparison: 'Disagree',
+        disagreement: { status: 'Sent', at: '2026-12-23T04:09:00Z', error: null },
+      }),
+    )
+    expect(screen.getAllByTestId('incident-email')[1]).toHaveTextContent('Disagreement email: sent')
   })
 
   it.each([

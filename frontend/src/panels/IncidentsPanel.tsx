@@ -166,7 +166,11 @@ function IncidentCard({
         ))}
       </ul>
 
-      {[emailText('Email', i.email), emailText('Follow-up', i.followUp)]
+      {[
+        emailText('Email', i.email),
+        emailText('Follow-up', i.followUp),
+        emailText('Disagreement email', i.disagreement),
+      ]
         .filter((t) => t !== null)
         .map((t) => (
           <p key={t} className="muted incident-line" data-testid="incident-email">

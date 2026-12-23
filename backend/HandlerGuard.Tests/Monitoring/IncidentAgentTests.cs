@@ -124,7 +124,7 @@ public class IncidentAgentTests
             log.LogError(new InvalidOperationException("private detail 4711"), "message with private detail 4711");
         }
 
-        var i = await app.WaitAsync(x => Status(x, "email") == "Sent");
+        var i = await app.WaitAsync(x => Status(x, "email") == "Sent" && x.GetProperty("comparison").GetString() != "Pending");
 
         Assert.Equal("Backend", i.GetProperty("kind").GetString());
         var signal = Assert.Single(i.GetProperty("signals").EnumerateArray());
@@ -141,11 +141,16 @@ public class IncidentAgentTests
     {
         var path = Path.Combine(Path.GetTempPath(), $"hg-incident-{Guid.NewGuid():N}.db");
         await using var model = await FakeModelServer.StartAsync(new ModelScript { Delay = TimeSpan.FromSeconds(60) });
+
+        // A mail server that accepts the connection and never answers, so the email is still pending at shutdown.
+        using var silent = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        silent.Start();
+        var port = ((System.Net.IPEndPoint)silent.LocalEndpoint).Port;
         using (var first = new HandlerGuardFactory(path) { KeepDatabase = true })
         {
             first.ExtraSettings["Monitor:Enabled"] = "true";
             first.ExtraSettings["Llm:Endpoint"] = model.Endpoint;
-            first.ConfigureServices = s => s.AddSingleton(Options.Create(new EmailOptions()));
+            first.ConfigureServices = s => s.AddSingleton(Options.Create(new EmailOptions { Host = "127.0.0.1", Port = port, Security = EmailSecurity.None, From = "a@example.test", To = "b@example.test", TimeoutSeconds = 60 }));
             var api = new ApiTestClient(first.CreateClient());
             await StartFast(api);
             await FaultMachine(api, "VacuumLeak");
