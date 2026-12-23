@@ -311,7 +311,7 @@ It never repairs anything. Every recovery still needs your approval in the app.
 HandlerGuard reads the real context size from Ollama after each run and warns in the incident if it is below 8192. With an
 endpoint but no model name it uses `qwen3:4b`.
 
-**Speed.** The model is slow on the development laptop (RTX 3050, 4 GB). One diagnosis per fault, all with readable alarm
+**Speed.** `qwen3:4b` is slow on the development laptop (RTX 3050, 4 GB). One diagnosis per fault, all with readable alarm
 names, 8192 tokens of context and a longer time limit:
 
 | Setting | Vacuum leak | Axis drift | Vision timeout |
@@ -319,16 +319,20 @@ names, 8192 tokens of context and a longer time limit:
 | As above (45% on the CPU, computer busy) | 464 s | not finished | not finished |
 | `PARAMETER num_gpu 34` added to the Modelfile (15% on the CPU) | 174 s | 195 s | 116 s |
 | The same, with a template that closes the thinking block | 74 s | 124 s | 138 s |
+| **`qwen3:4b-instruct`**, 8192 tokens (45% on the CPU) | 77 s | 80 s | 29 s |
+| **`qwen3:4b-instruct`** with `num_gpu 34` (15% on the CPU) | 37 s | 43 s | 21 s |
 
-- **It always reasons at length.** On Ollama, `qwen3:4b` is the same file as `qwen3:4b-thinking`. Reasoning effort `none`
+- **`qwen3:4b-instruct` is the better choice here.** It has the same size but skips the long reasoning. To use it, put
+  `FROM qwen3:4b-instruct` in the Modelfile above.
+- **`qwen3:4b` always reasons at length.** On Ollama, `qwen3:4b` is the same file as `qwen3:4b-thinking`. Reasoning effort `none`
   or a changed template only moves the reasoning into the visible answer.
-- **It does not fit into 4 GB.** `ollama ps` shows how much runs on the CPU. `num_gpu 34` left only about 130 MB of
+- **Neither fits into 4 GB.** `ollama ps` shows how much runs on the CPU. `num_gpu 34` left only about 130 MB of
   graphics memory free, so other programs can make it fail.
 
 The default limit is 120 seconds (`HANDLERGUARD_Monitor__ModelTimeoutSeconds`, at most 600). After that the rules stand
 alone. The email never waits for the model.
 
-**Accuracy has not been measured yet.** All seven finished trial diagnoses were right, but they are one simulated case
+**Accuracy has not been measured yet.** All 13 finished trial diagnoses were right, but they are one simulated case
 per fault, which says little about how often the model is right.
 `.\scripts\evaluate-model.ps1` measures it: three faults, ten runs each, with and without readable alarm names.
 
