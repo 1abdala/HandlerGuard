@@ -1102,6 +1102,57 @@ select:disabled {
   border-bottom: 1px solid var(--line-2);
 }
 
+/* ---------- incidents ---------- */
+.incident {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--panel-2);
+}
+.incident-open {
+  border-color: #8a5f10;
+}
+.incident-open.incident-fault {
+  border-color: #7a2326;
+}
+.incident > summary {
+  cursor: pointer;
+}
+.incident-line {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.incident h4 {
+  margin: 10px 0 4px;
+}
+.incident-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.incident-side {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.incident-side h4 {
+  margin: 0 0 6px;
+}
+.incident-side p {
+  margin: 4px 0;
+}
+.incident-side ul {
+  margin: 4px 0;
+  padding-left: 16px;
+  list-style: disc;
+}
+
 /* ---------- accessibility / connection ---------- */
 .sr-only {
   position: absolute;

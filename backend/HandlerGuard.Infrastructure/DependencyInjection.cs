@@ -1,11 +1,14 @@
 using HandlerGuard.Core.Application;
 using HandlerGuard.Core.Diagnostics;
 using HandlerGuard.Infrastructure.Agent;
+using HandlerGuard.Infrastructure.Email;
+using HandlerGuard.Infrastructure.Monitoring;
 using HandlerGuard.Infrastructure.Persistence;
 using HandlerGuard.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace HandlerGuard.Infrastructure;
 
@@ -53,6 +56,21 @@ public static class DependencyInjection
         });
         services.AddSingleton<DiagnosticAgent>();
         services.AddSingleton<InvestigationService>();
+
+        services.AddOptions<MonitorOptions>().Configure<IConfiguration>((o, config) => config.GetSection("Monitor").Bind(o));
+        services.AddOptions<EmailOptions>().Configure(EmailOptions.BindFromEnvironment);
+        services.AddHttpClient(nameof(ModelDiagnoser));
+        services.AddSingleton<IModelDiagnoser, ModelDiagnoser>();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddSingleton<BackendErrorLog>();
+        services.AddSingleton<ILoggerProvider>(sp => sp.GetRequiredService<BackendErrorLog>());
+        services.AddSingleton<IncidentStore>();
+
+        // Registered after the recorder and the recovery service, so both have handled an event before the monitor reacts to it.
+        services.AddSingleton<IncidentMonitor>();
+        services.AddSingleton<IMachineEventHandler>(sp => sp.GetRequiredService<IncidentMonitor>());
+        services.AddSingleton<IMachineSnapshotObserver>(sp => sp.GetRequiredService<IncidentMonitor>());
+        services.AddHostedService(sp => sp.GetRequiredService<IncidentMonitor>());
         return services;
     }
 

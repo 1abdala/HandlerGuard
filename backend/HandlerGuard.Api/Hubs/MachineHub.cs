@@ -42,4 +42,5 @@ public static class HubEvents
     public const string ReportReady = "reportReady";
     public const string RecoveryUpdated = "recoveryUpdated";
     public const string FaultChanged = "faultChanged";
+    public const string IncidentUpdated = "incidentUpdated";
 }

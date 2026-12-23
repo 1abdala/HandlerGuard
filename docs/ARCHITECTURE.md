@@ -116,6 +116,24 @@ trigger ─► AgentProgress(step) per tool call ─► evidence bundle ─► D
 LLM config (OpenAI-compatible; works with Ollama): `HANDLERGUARD_Llm__Endpoint`,
 `HANDLERGUARD_Llm__Model`, `HANDLERGUARD_Llm__ApiKey`.
 
+### 5.3 Monitoring agent
+
+```
+tick loop ─► queue ─► AnomalyDetector ─► IncidentTracker (confirm, join, escalate, close, cooldown)
+                                              └► incident ─┬► rules on live data ─► report ─► pending proposal
+                                                           ├► ModelDiagnoser on a frozen copy (6 reading tools)
+                                                           ├► DiagnosisComparer: agree / disagree / unsure / rules only
+                                                           └► one email, one follow-up on escalation
+```
+
+- `AnomalyDetector` and `IncidentTracker` (Core) are pure code, fed by one reader, so they never delay the simulation.
+- `ModelDiagnoser` does not receive `ProposeRecovery`, `GenerateDiagnosticReport` or the rules' result. Otherwise agreement
+  between the two would mean nothing. `ModelDiagnosisParser` accepts only fixed causes and actions and removes evidence
+  with numbers or alarm codes that no tool returned.
+- `BackendErrorLog` keeps only the logger name and exception type of error-level log entries.
+- `SmtpEmailSender` reads its settings from the environment only and logs fixed descriptions, never server replies.
+- Incidents are stored in `Incidents` and pushed as `incidentUpdated`. The API for them is read-only.
+
 ## 6. Recovery & approval
 
 States: `Pending → Approved → Executing → Succeeded | Failed`, or `Pending → Rejected | Superseded`.
@@ -127,12 +145,12 @@ Only then does `SimulationEngine.BeginRecovery(action)` run. Every step is writt
 ## 7. Real-time contract (SignalR `/hubs/machine`)
 
 Server → client: `snapshot` (≈10 Hz), `alarmsChanged`, `agentProgress`, `reportReady`,
-`recoveryUpdated`, `faultChanged`. Commands are REST only, so every command has an HTTP status and test.
+`recoveryUpdated`, `faultChanged`, `incidentUpdated`. Commands are REST only, so every command has an HTTP status and test.
 
 ## 8. Persistence (SQLite, EF Core)
 
 `MachineSessions`, `FaultEvents`, `AlarmRecords`, `TelemetrySummaries`, `DiagnosticReports`,
-`RecoveryProposals`, `RecoveryExecutions`, `AuditLog`. FK chain:
+`RecoveryProposals`, `RecoveryExecutions`, `AuditLog`, `Incidents`. FK chain:
 `Session → FaultEvent → DiagnosticReport → RecoveryProposal → RecoveryExecution`. The DB path is
 configured via `ConnectionStrings:HandlerGuard`; migrations are applied at startup and nothing is wiped.
 

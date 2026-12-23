@@ -38,6 +38,9 @@ public sealed class Investigation
 
     public string RequestedBy { get; }
 
+    /// <summary>Started by the monitor: rules only (the monitor's model works separately), and never blocks an operator's own run.</summary>
+    public bool Automatic { get; init; }
+
     public InvestigationStatus Status { get; set; } = InvestigationStatus.Running;
 
     public string? Error { get; set; }
@@ -130,7 +133,7 @@ public sealed class DiagnosticAgent
             var mode = "Deterministic";
             var source = "deterministic";
             string? note = null;
-            if (_narrator.IsConfigured)
+            if (_narrator.IsConfigured && !run.Automatic)
             {
                 await StepAsync(run, "llm", "Asking the language model to explain the findings", $"Model {_narrator.Model}; it may call the read-only tools to verify details.", "running", ct).ConfigureAwait(false);
                 toolbox.ProposalsEnabled = false; // the model may explain; it may not create proposals
@@ -160,7 +163,7 @@ public sealed class DiagnosticAgent
                 }
             }
 
-            var stored = await _reports.SaveAsync(report, run.Steps, mode, source, note, _narrator.IsConfigured ? _narrator.Model : null, ct).ConfigureAwait(false);
+            var stored = await _reports.SaveAsync(report, run.Steps, mode, source, note, _narrator.IsConfigured && !run.Automatic ? _narrator.Model : null, ct).ConfigureAwait(false);
             toolbox.ReportId = stored.Id.ToString(CultureInfo.InvariantCulture);
 
             // 4. Prepare (never execute) a recovery proposal when the machine is faulted and a known fix applies.
@@ -259,21 +262,39 @@ public sealed class InvestigationService
         Investigation run;
         lock (_gate)
         {
-            if (_runs.Values.Any(r => r.Status == InvestigationStatus.Running))
+            if (_runs.Values.Any(r => !r.Automatic && r.Status == InvestigationStatus.Running))
             {
                 throw new ConflictException("A diagnostic investigation is already running.", "investigation_running");
             }
 
             run = new Investigation(Guid.NewGuid().ToString("N")[..12], _time.GetUtcNow(), requestedBy) { SessionId = _context.SessionId };
-            _runs[run.Id] = run;
-            foreach (var old in _runs.Values.OrderBy(r => r.StartedAt).SkipLast(20).ToList())
-            {
-                _runs.Remove(old.Id);
-            }
+            Remember(run);
         }
 
         _ = Task.Run(() => _agent.RunAsync(run, CancellationToken.None));
         return run;
+    }
+
+    /// <summary>Runs the rules for the monitor and returns when they are done.</summary>
+    public async Task<Investigation> RunAutomaticAsync(string requestedBy, CancellationToken ct)
+    {
+        var run = new Investigation(Guid.NewGuid().ToString("N")[..12], _time.GetUtcNow(), requestedBy) { SessionId = _context.SessionId, Automatic = true };
+        lock (_gate)
+        {
+            Remember(run);
+        }
+
+        await _agent.RunAsync(run, ct).ConfigureAwait(false);
+        return run;
+    }
+
+    private void Remember(Investigation run)
+    {
+        _runs[run.Id] = run;
+        foreach (var old in _runs.Values.OrderBy(r => r.StartedAt).SkipLast(20).ToList())
+        {
+            _runs.Remove(old.Id);
+        }
     }
 
     public Investigation Get(string id)

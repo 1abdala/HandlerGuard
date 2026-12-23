@@ -1,5 +1,7 @@
 using System.Reflection;
+using HandlerGuard.Infrastructure.Agent;
 using HandlerGuard.Infrastructure.Persistence;
+using Microsoft.Extensions.Options;
 
 namespace HandlerGuard.Api.Endpoints;
 
@@ -7,7 +9,7 @@ public static class HealthEndpoints
 {
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/health", async (DatabaseInitializer db, IConfiguration config, CancellationToken ct) =>
+        app.MapGet("/api/health", async (DatabaseInitializer db, IOptions<LlmOptions> llm, CancellationToken ct) =>
         {
             var dbOk = false;
             try
@@ -25,7 +27,7 @@ public static class HealthEndpoints
                 version.Split('+')[0],
                 DateTimeOffset.UtcNow,
                 dbOk,
-                !string.IsNullOrWhiteSpace(config["Llm:Endpoint"]) && !string.IsNullOrWhiteSpace(config["Llm:Model"]));
+                llm.Value.IsConfigured);
             return Results.Json(health, statusCode: dbOk ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
         });
         return app;

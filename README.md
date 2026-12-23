@@ -26,7 +26,7 @@ persisted and auditable.
 
 [Features](#features) · [Architecture](#architecture) · [Quick start on Windows](#quick-start-on-windows) ·
 [Linux and macOS](#linux-and-macos) · [Development and testing](#development-and-testing) ·
-[Optional LLM](#optional-llm-configuration) · [Demo walkthrough](#demo-walkthrough-about-3-minutes) ·
+[Monitoring agent](#monitoring-agent) · [Optional LLM](#optional-llm-configuration) · [Demo walkthrough](#demo-walkthrough-about-3-minutes) ·
 [Evaluation](#evaluation) · [Safety design](#safety-design) · [Troubleshooting](#troubleshooting) ·
 [Known limitations](#known-limitations)
 
@@ -50,6 +50,9 @@ persisted and auditable.
   `CompareWithBaseline`, `InspectComponent`, `GetFaultHistory`, `GenerateDiagnosticReport`, `ProposeRecovery`). The
   Diagnosis tab keeps three things apart: **1 Diagnosis** (what the rules established), **2 Recommendation** (proposed,
   nothing has run) and **3 Execution** (what the simulator actually did after a decision).
+- **Monitoring agent**: watches the running machine and the backend by itself, opens one incident per problem, diagnoses
+  it twice (rules and, if configured, a local language model on its own), flags disagreements, and can email you. See
+  [Monitoring agent](#monitoring-agent).
 - **Human-in-the-loop recovery**: propose, then the operator approves or rejects (proposal id + exact action + operator
   name; a rejection also needs a reason), then the backend validates, the simulator executes and the result is
   recorded. Failed recoveries are reported and can be retried after a new approval.
@@ -88,8 +91,10 @@ More diagrams (sequence, state machine) and the data model: [docs/ARCHITECTURE.m
 
 - **Deterministic diagnostic rules produce the structured diagnosis** (root cause, confidence, evidence, recommended
   action). This works with no LLM and is the default.
-- **The optional LLM only writes an explanation** of the findings and may call the read-only tools. It does not decide
-  the root cause.
+- **When you press Run diagnosis, the optional LLM only writes an explanation** of the findings and may call the
+  read-only tools. It does not decide the root cause.
+- **In the monitoring agent the LLM forms its own opinion**, shown next to the rules. It gets six reading tools, not the
+  rules' answer, and it is advice only: the proposal still comes from the rules.
 - **LLM output is validated before it is accepted.** The text is discarded if it contains a number or alarm code that no
   tool returned; the report then falls back to the deterministic explanation and says why. The UI labels each
   explanation as rule-generated or LLM-written.
@@ -269,6 +274,72 @@ Set `E2E_PORT` to use a port other than 5090.
   `run.ps1` and drives the main workflow over HTTP), and a fresh clone in a folder whose path contains spaces that runs
   `setup.ps1` and `smoke.ps1` again.
 
+## Monitoring agent
+
+The agent runs whenever the app runs. Nothing needs to be configured; the model and email are optional.
+
+1. **Detect.** Plain code watches alarms, telemetry outside its limits, machine faults and errors logged by the backend. A
+   warning must last 2 simulated seconds.
+2. **One incident.** Repeated alarms, and a warning that becomes a fault, stay in the same incident. After it closes,
+   warnings from the same place are ignored for 5 minutes. A stopped machine always opens an incident.
+3. **Diagnose twice.** The rules run at once, and again if the machine stops. The model investigates separately, on a copy
+   of the data taken when the incident opened, with at most 8 tool calls and a time limit.
+4. **Compare.** The **Incidents** tab shows both. If they disagree, the incident is flagged for you. If the model is off,
+   slow, down or gives an unusable answer, the rules carry on alone.
+5. **Email.** One per incident, plus one follow-up if an early warning becomes a fault after the first email went out. If
+   the machine stops while the model is still working, you get a single email about the fault.
+
+It never repairs anything. Every recovery still needs your approval in the app.
+
+### Local model with Ollama
+
+1. Install [Ollama](https://ollama.com/download) and download the default model: `ollama pull qwen3:4b` (about 2.5 GB).
+2. Give it enough context. Ollama picks the size from your graphics memory; with 4 GB it was **4096 tokens**, and it drops
+   the start of a longer conversation **without an error**. The API HandlerGuard uses cannot change that, so create a
+   variant (it reuses the same download):
+
+   ```powershell
+   Set-Content Modelfile "FROM qwen3:4b`nPARAMETER num_ctx 8192"
+   ollama create handlerguard-qwen3 -f Modelfile
+   ```
+3. Start HandlerGuard with it:
+
+   ```powershell
+   .\scripts\run.ps1 -LlmEndpoint http://localhost:11434/v1 -LlmModel handlerguard-qwen3
+   ```
+
+HandlerGuard reads the real context size from Ollama after each run and warns in the incident if it is below 8192. With an
+endpoint but no model name it uses `qwen3:4b`.
+
+**Speed.** The default time limit is 120 seconds (`HANDLERGUARD_Monitor__ModelTimeoutSeconds`). On the development laptop
+(RTX 3050, 4 GB) `qwen3:4b` is slower than that: it always reasons at length first, even with reasoning effort `none`. Two
+trial runs with the 120 s limit both timed out, and the one trial diagnosis completed with a 10-minute limit was right but
+took 464 seconds. On such a computer, expect the rules to work alone unless you raise the limit. The email waits for the
+model, up to the limit.
+
+**Accuracy has not been measured yet.** One finished run says nothing about how often the model is right.
+`.\scripts\evaluate-model.ps1` measures it: three faults, ten runs each, with and without readable alarm names.
+
+### Email
+
+Set these in the PowerShell window before `run.ps1`. They are read **only** from environment variables; values in
+`appsettings.json` are ignored, and they are never logged or returned by the API.
+
+```powershell
+$env:HANDLERGUARD_Email__Host     = 'smtp.gmail.com'
+$env:HANDLERGUARD_Email__Port     = '587'
+$env:HANDLERGUARD_Email__Username = '<your address>'
+$env:HANDLERGUARD_Email__Password = '<app password>'
+$env:HANDLERGUARD_Email__From     = '<your address>'
+$env:HANDLERGUARD_Email__To       = '<where to send>'
+```
+
+Gmail needs an [app password](https://support.google.com/accounts/answer/185833), not your normal one. Use
+`HANDLERGUARD_Email__Security = 'Ssl'` for port 465. The email has no links; you approve in the app. A temporary failure
+is tried three times; the result is shown on the incident and never stops the monitor.
+
+All settings are in [.env.example](.env.example). `$env:HANDLERGUARD_Monitor__Enabled = 'false'` turns the agent off.
+
 ## Optional LLM configuration
 
 **Deterministic mode is the default and needs nothing.** Without a provider the header chip says "Deterministic" and
@@ -351,13 +422,16 @@ Report: [docs/evaluation/robustness-results.md](docs/evaluation/robustness-resul
 - A trivial baseline that names the cause from alarm codes alone is already right in 103/120 (85.8%, fault-severity
   alarm) or 115/120 (95.8%, first alarm raised) of the robustness runs. The three simulated faults are easy to tell
   apart once the machine has faulted, so the rule engine's accuracy margin over a lookup table is small. Its value is
-  the evidence it assembles, calibrated confidence and abstention, and early warnings.
+  the evidence it assembles, a rule-based confidence score and abstention, and early warnings.
 - **No real LLM was available during development.** LLM answer quality has not been benchmarked. The LLM *plumbing* is
   tested against a mock server (grounding rejection, tool abuse, server error, timeout, hang).
 
 ## Safety design
 
-- The agent can only call read-only tools and `ProposeRecovery`, which creates a *pending* record.
+- The agent can only call read-only tools and `ProposeRecovery`, which creates a *pending* record. The monitoring agent's
+  model does not get `ProposeRecovery` either.
+- Alarm and event texts are passed to the model as marked data. That lowers the risk of hidden instructions but cannot
+  rule it out; the real protection is that nothing the model can call changes the machine.
 - Approval needs the proposal id, the exact proposed action and a named operator; a rejection needs an operator and a
   reason. The backend re-checks the allowlist, the proposal state, the machine state and compatibility with the active
   fault alarms.
@@ -396,7 +470,11 @@ Report: [docs/evaluation/robustness-results.md](docs/evaluation/robustness-resul
   reported as undetermined or low-confidence, not diagnosed.
 - **Evaluation scope:** the benchmarks use the same simulator family the rules were written against, and a plain
   alarm-code lookup already scores 85.8% to 95.8% on the three simulated faults (see [Evaluation](#evaluation)).
-- **LLM quality has not been benchmarked with a real provider.** Only the plumbing is tested, against a mock server.
+- **The real model has not been scored.** Only a small trial was run, see [Monitoring agent](#monitoring-agent). The
+  automated tests use a fake model and a fake mail server.
+- **Alarm names help the model.** Codes such as `VAC_LEAK` nearly name the cause, as they can on real machines.
+- **Backend errors are only noticed, not diagnosed.** The model sees the error type and count, never the message.
+- **The monitor lives inside the app.** If the app stops, nobody watches and nothing is emailed.
 - **Rendering performance on a real GPU has not been measured.** The 3D scene was developed and checked on CPU
   software renderers (about 15 frames per second at 1920x1080 in the lite tier and about 2 in the high tier, on a
   2-vCPU server). The app picks the lite tier (no shadows or environment reflections) on software renderers.

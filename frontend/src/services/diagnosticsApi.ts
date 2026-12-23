@@ -1,7 +1,9 @@
 import type {
   AuditEntry,
   DiagnosticsStatus,
+  Incident,
   Investigation,
+  MonitorStatus,
   RecoveryProposal,
   SessionDetail,
   SessionSummary,
@@ -38,6 +40,8 @@ export const diagnosticsApi = {
   /** Latest investigation, or undefined when none has run yet (204). */
   latest: () => api.get<Investigation | undefined>('/api/diagnostics/investigations/latest'),
   investigation: (id: string) => api.get<Investigation>(`/api/diagnostics/investigations/${id}`),
+  incidents: () => api.get<Incident[]>('/api/incidents'),
+  monitorStatus: () => api.get<MonitorStatus>('/api/incidents/status'),
   proposals: (status?: string) =>
     api.get<RecoveryProposal[]>(`/api/recovery/proposals${status ? `?status=${status}` : ''}`),
   approve: (id: number, action: string, operator: string) =>

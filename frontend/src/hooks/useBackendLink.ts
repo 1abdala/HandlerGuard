@@ -6,9 +6,10 @@ import { MachineHubClient, type HubFactory } from '../services/hubClient'
 import { useAppStore } from '../store/appStore'
 import { setLatestSnapshot } from '../store/liveState'
 import { useAgentStore } from '../store/agentStore'
+import { useIncidentStore } from '../store/incidentStore'
 import { useMachineStore } from '../store/machineStore'
 import { diagnosticsApi } from '../services/diagnosticsApi'
-import type { AgentStep, Investigation, RecoveryProposal } from '../types/diagnostics'
+import type { AgentStep, Incident, Investigation, RecoveryProposal } from '../types/diagnostics'
 import type { MachineEvent, MachineSnapshot } from '../types/machine'
 
 const VIEW_THROTTLE_MS = 250
@@ -22,6 +23,7 @@ export function useBackendLink(factory?: HubFactory): void {
     const app = useAppStore.getState()
     const machine = useMachineStore.getState()
     const agent = useAgentStore.getState()
+    const incidents = useIncidentStore.getState()
     let lastFlush = 0
     let pending: MachineSnapshot | null = null
     let flushTimer: ReturnType<typeof setTimeout> | undefined
@@ -78,6 +80,8 @@ export function useBackendLink(factory?: HubFactory): void {
         diagnosticsApi.status().then((st) => !cancelled && agent.setStatus(st)),
         diagnosticsApi.proposals().then((p) => !cancelled && agent.setProposals(p)),
         // After a reconnect/backend restart the previous run may be gone: show what the server has, or nothing.
+        diagnosticsApi.incidents().then((i) => !cancelled && incidents.setIncidents(i)),
+        diagnosticsApi.monitorStatus().then((m) => !cancelled && incidents.setMonitor(m)),
         diagnosticsApi.latest().then((i) => !cancelled && agent.setInvestigation(i ?? null)),
       ])
     }
@@ -101,6 +105,7 @@ export function useBackendLink(factory?: HubFactory): void {
       agent.touchHistory()
     })
     client.on<RecoveryProposal>(HubEvents.RecoveryUpdated, (p) => agent.upsertProposal(p))
+    client.on<Incident>(HubEvents.IncidentUpdated, (i) => incidents.upsert(i))
     void client.start()
 
     const loadHealth = () =>

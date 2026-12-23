@@ -25,6 +25,8 @@ public class HandlerGuardDbContext : DbContext
 
     public DbSet<AuditLogRecord> AuditLog => Set<AuditLogRecord>();
 
+    public DbSet<IncidentRecord> Incidents => Set<IncidentRecord>();
+
     /// <summary>
     /// SQLite has no native timestamp type and EF refuses to ORDER BY a DateTimeOffset stored as text, so all timestamps
     /// are stored as UTC ticks (integers): sortable, comparable and timezone-independent.
@@ -84,6 +86,18 @@ public class HandlerGuardDbContext : DbContext
         });
 
         b.Entity<RecoveryExecutionRecord>(e => e.ToTable("RecoveryExecutions"));
+
+        b.Entity<IncidentRecord>(e =>
+        {
+            e.ToTable("Incidents");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Email).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.FollowUp).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => x.SessionId);
+            e.HasOne<MachineSessionRecord>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<DiagnosticReportRecord>().WithMany().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<RecoveryProposalRecord>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.SetNull);
+        });
 
         b.Entity<AuditLogRecord>(e =>
         {

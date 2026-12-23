@@ -159,6 +159,21 @@ public static partial class NarrativeValidator
         return new NarrativeValidation(violations.Count == 0, violations);
     }
 
+    /// <summary>
+    /// For text that stands on its own (no rule-engine report to compare with): every number and alarm code must appear in a
+    /// successful tool result, and the text may not claim that something was already done.
+    /// </summary>
+    public static bool IsSupportedByTools(string text, IEnumerable<ToolCallRecord> calls)
+    {
+        var json = calls.Where(c => c.Result is not null && c.Success).SelectMany(c => new[] { JsonSerializer.Serialize(c.Result, JsonOptions), c.Summary }).ToList();
+        return json.Count > 0
+            && GroundingValidator.Validate(text, json.SelectMany(NumbersIn), json.SelectMany(j => AlarmCode().Matches(j).Select(m => m.Value))).IsGrounded
+            && !RepairClaim().IsMatch(text);
+    }
+
+    [GeneratedRegex(@"\b(?:has|have|had|was|were|is|are)\s+(?:been\s+|now\s+|already\s+|successfully\s+|automatically\s+)*(?:replaced|recalibrated|restarted|repaired|fixed|approved|executed)\b|\bI\s+(?:have\s+|'ve\s+)?(?:replaced|recalibrated|restarted|repaired|fixed|approved|executed)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RepairClaim();
+
     [GeneratedRegex(@"[A-Z]{2,}(?:_[A-Z0-9]+)+")]
     private static partial Regex AlarmCode();
 

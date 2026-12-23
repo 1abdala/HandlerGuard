@@ -239,3 +239,74 @@ public class AuditLogRecord
 
     public string? Details { get; set; }
 }
+
+public enum IncidentStatus
+{
+    Open,
+    Closed,
+}
+
+public enum EmailStatus
+{
+    /// <summary>Not due yet, or not needed.</summary>
+    None,
+    Pending,
+    Sent,
+    Failed,
+
+    /// <summary>Due, but email is not set up.</summary>
+    NotConfigured,
+}
+
+/// <summary>Something abnormal the monitor found: what it saw, what the rules and the model concluded, and whether mail went out.</summary>
+public class IncidentRecord
+{
+    public int Id { get; set; }
+
+    /// <summary>Null for a backend error while no machine session was running.</summary>
+    public int? SessionId { get; set; }
+
+    /// <summary>"Machine" or "Backend".</summary>
+    public string Kind { get; set; } = "Machine";
+
+    public IncidentStatus Status { get; set; } = IncidentStatus.Open;
+
+    public string Severity { get; set; } = "Warning";
+
+    public string SignalsJson { get; set; } = "[]";
+
+    public DateTimeOffset OpenedAt { get; set; }
+
+    /// <summary>When a warning became a fault. Null if it started as a fault or never became one.</summary>
+    public DateTimeOffset? EscalatedAt { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    public string? CloseReason { get; set; }
+
+    public int? ReportId { get; set; }
+
+    public int? ProposalId { get; set; }
+
+    /// <summary>Why the rules produced no report (null when they did).</summary>
+    public string? RuleError { get; set; }
+
+    /// <summary>Serialised ModelDiagnosis; null while the model is still working.</summary>
+    public string? ModelJson { get; set; }
+
+    public string Comparison { get; set; } = "Pending";
+
+    public bool NeedsReview { get; set; }
+
+    public EmailStatus Email { get; set; }
+
+    public DateTimeOffset? EmailAt { get; set; }
+
+    public string? EmailError { get; set; }
+
+    public EmailStatus FollowUp { get; set; }
+
+    public DateTimeOffset? FollowUpAt { get; set; }
+
+    public string? FollowUpError { get; set; }
+}

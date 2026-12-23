@@ -194,3 +194,73 @@ export interface AuditEntry {
   sessionId: number | null
   details: string | null
 }
+
+export interface IncidentSignal {
+  source: string
+  code: string
+  severity: 'Warning' | 'Fault'
+  component: string | null
+  detail: string
+  count: number
+}
+
+export interface RuleDiagnosis {
+  reportId: number
+  verdict: string
+  cause: string
+  causeText: string
+  confidence: number
+  issue: string
+  evidence: string[]
+  suggestedAction: string | null
+  recommendedActions: string[]
+}
+
+/** The language model's own conclusion. Advice only. */
+export interface ModelDiagnosis {
+  status: 'NotConfigured' | 'Completed' | 'Unavailable' | 'TimedOut' | 'Invalid'
+  model: string | null
+  cause: string | null
+  confidence: string | null
+  evidence: string[] | null
+  suggestedAction: string | null
+  explanation: string | null
+  note: string | null
+  durationMs: number
+  toolCalls: number
+  contextLength: number | null
+}
+
+export interface IncidentEmail {
+  status: 'None' | 'Pending' | 'Sent' | 'Failed' | 'NotConfigured'
+  at: string | null
+  error: string | null
+}
+
+export interface Incident {
+  id: number
+  sessionId: number | null
+  kind: 'Machine' | 'Backend'
+  status: 'Open' | 'Closed'
+  severity: 'Warning' | 'Fault'
+  signals: IncidentSignal[]
+  openedAt: string
+  escalatedAt: string | null
+  closedAt: string | null
+  closeReason: string | null
+  proposalId: number | null
+  rules: RuleDiagnosis | null
+  ruleError: string | null
+  model: ModelDiagnosis | null
+  comparison: 'Pending' | 'Agree' | 'Disagree' | 'ModelUnsure' | 'RulesOnly'
+  needsReview: boolean
+  email: IncidentEmail
+  followUp: IncidentEmail
+}
+
+export interface MonitorStatus {
+  enabled: boolean
+  model: string | null
+  minContextTokens: number
+  emailConfigured: boolean
+}

@@ -37,6 +37,9 @@ function WaitFor($what, [scriptblock]$cond, $seconds) {
     throw "Timed out waiting for $what"
 }
 
+# This check injects a fault, and the monitor would email about it. Your own mail and model settings must not be used here.
+Get-ChildItem Env:HANDLERGUARD_Email__*, Env:HANDLERGUARD_Llm__* | ForEach-Object { Remove-Item "Env:$($_.Name)" }
+
 Write-Host "Starting scripts\run.ps1 with $shell" -ForegroundColor Cyan
 $proc = Start-Process -FilePath $shell -PassThru -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err `
     -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$root\scripts\run.ps1`"", '-NoBrowser'
@@ -76,6 +79,8 @@ try {
     Check 'approval naming a different action refused' ($wrong -eq 400) "got $wrong"
     $anon = StatusOf { Api 'Post' "/api/recovery/proposals/$id/approve" @{ action = 'ReplaceVacuumCup' } }
     Check 'approval without an operator refused' ($anon -eq 400) "got $anon"
+    WaitFor 'the monitor to open an incident with a rule diagnosis' { @(Api 'Get' '/api/incidents')[0].rules.cause -eq 'vacuum_leak_pick_arm' } 30
+    Check 'one incident, rules only, no email set up' (@(Api 'Get' '/api/incidents')[0].comparison -in @('RulesOnly', 'Pending') -and -not (Api 'Get' '/api/incidents/status').emailConfigured)
     Api 'Post' "/api/recovery/proposals/$id/approve" @{ action = 'ReplaceVacuumCup'; operator = 'smoke' } | Out-Null
     WaitFor 'the recovery to succeed' { (Api 'Get' "/api/recovery/proposals/$id").status -eq 'Succeeded' } 60
     WaitFor 'the machine to leave Faulted' { (Api 'Get' '/api/machine/snapshot').state -notin @('Faulted', 'Recovering') } 30

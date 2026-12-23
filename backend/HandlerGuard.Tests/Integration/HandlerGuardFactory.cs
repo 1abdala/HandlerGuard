@@ -44,6 +44,7 @@ public sealed class HandlerGuardFactory : WebApplicationFactory<Program>
                 ["ConnectionStrings:HandlerGuard"] = $"Data Source={DatabasePath}",
                 ["Frontend:DistPath"] = "does-not-exist",
                 ["Llm:Endpoint"] = string.Empty,
+                ["Monitor:Enabled"] = "false", // tests that want the automatic agent turn it on
             };
             foreach (var kv in ExtraSettings)
             {

@@ -78,6 +78,7 @@ app.MapSimulationEndpoints();
 app.MapDiagnosticsEndpoints();
 app.MapRecoveryEndpoints();
 app.MapHistoryEndpoints();
+app.MapIncidentEndpoints();
 app.MapHub<MachineHub>(MachineHub.Path);
 
 if (serveFrontend)

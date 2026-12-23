@@ -6,23 +6,26 @@ import { AlarmPanel } from './panels/AlarmPanel'
 import { DiagnosisPanel } from './panels/DiagnosisPanel'
 import { EventLog } from './panels/EventLog'
 import { HistoryPanel } from './panels/HistoryPanel'
+import { IncidentsPanel } from './panels/IncidentsPanel'
 import { OperatorBar } from './panels/OperatorBar'
 import { TelemetryPanel } from './panels/TelemetryPanel'
 import { ViewportOverlay } from './panels/ViewportOverlay'
 import type { HubFactory } from './services/hubClient'
 import { useAppStore } from './store/appStore'
 import { useAgentStore } from './store/agentStore'
+import { useIncidentStore } from './store/incidentStore'
 import { useMachineStore } from './store/machineStore'
 
 // The 3D scene (three.js, ~1 MB) is loaded on demand so the dashboard shell paints first.
 const HandlerScene = lazy(() => import('./scenes/HandlerScene').then((m) => ({ default: m.HandlerScene })))
 
-type Tab = 'telemetry' | 'alarms' | 'diagnosis' | 'history' | 'events'
+type Tab = 'telemetry' | 'alarms' | 'diagnosis' | 'incidents' | 'history' | 'events'
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'telemetry', label: 'Telemetry' },
   { id: 'alarms', label: 'Alarms' },
   { id: 'diagnosis', label: 'Diagnosis' },
+  { id: 'incidents', label: 'Incidents' },
   { id: 'history', label: 'History' },
   { id: 'events', label: 'Events' },
 ]
@@ -41,6 +44,7 @@ export default function App({
   const alarmCount = useMachineStore((s) => s.view?.activeAlarms.length ?? 0)
   const faulted = useMachineStore((s) => s.view?.state === 'Faulted')
   const pendingProposals = useAgentStore((s) => s.proposals.filter((p) => p.status === 'Pending').length)
+  const openIncidents = useIncidentStore((s) => s.incidents.filter((i) => i.status === 'Open').length)
   const lastSimTime = useMachineStore((s) => s.view?.simTime)
   const machineState = useMachineStore((s) => s.view?.state)
   const [tab, setTab] = useState<Tab>('telemetry')
@@ -138,11 +142,20 @@ export default function App({
                 tabIndex={tab === t.id ? 0 : -1}
                 className={tab === t.id ? 'tab-on' : ''}
                 onClick={() => setTab(t.id)}
-                data-testid={t.id === 'diagnosis' || t.id === 'history' ? `tab-${t.id}` : undefined}
+                data-testid={
+                  t.id === 'diagnosis' || t.id === 'incidents' || t.id === 'history'
+                    ? `tab-${t.id}`
+                    : undefined
+                }
               >
                 {t.label}
                 {t.id === 'alarms' && alarmCount > 0 && (
                   <span className={`badge ${faulted ? 'badge-fault' : 'badge-warn'}`}>{alarmCount}</span>
+                )}
+                {t.id === 'incidents' && openIncidents > 0 && (
+                  <span className="badge badge-warn" aria-label={`${openIncidents} open`}>
+                    {openIncidents}
+                  </span>
                 )}
                 {t.id === 'diagnosis' && pendingProposals > 0 && (
                   <span className="badge badge-warn" aria-label={`${pendingProposals} awaiting approval`}>
@@ -156,6 +169,7 @@ export default function App({
             {tab === 'telemetry' && <TelemetryPanel />}
             {tab === 'alarms' && <AlarmPanel />}
             {tab === 'diagnosis' && <DiagnosisPanel />}
+            {tab === 'incidents' && <IncidentsPanel onReview={() => setTab('diagnosis')} />}
             {tab === 'history' && <HistoryPanel />}
             {tab === 'events' && <EventLog />}
           </div>

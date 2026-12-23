@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS  Builds the frontend and starts the backend, which serves the UI at http://localhost:5080.
 .PARAMETER LlmEndpoint  Optional OpenAI-compatible base URL (e.g. http://localhost:11434/v1 for Ollama).
-.PARAMETER LlmModel     Model name for the endpoint.
+.PARAMETER LlmModel     Model name for the endpoint (default: qwen3:4b when only an endpoint is given).
 .PARAMETER LlmApiKey    API key if the provider needs one (prefer setting HANDLERGUARD_Llm__ApiKey in your environment).
 .PARAMETER NoBuild      Skip rebuilding the frontend/backend.
 .PARAMETER NoBrowser    Do not open the browser.
@@ -44,8 +44,10 @@ if ($LlmEndpoint) { $env:HANDLERGUARD_Llm__Endpoint = $LlmEndpoint }
 if ($LlmModel)    { $env:HANDLERGUARD_Llm__Model = $LlmModel }
 if ($LlmApiKey)   { $env:HANDLERGUARD_Llm__ApiKey = $LlmApiKey }
 $env:HANDLERGUARD_Urls = $url
-$mode = if ($env:HANDLERGUARD_Llm__Endpoint -and $env:HANDLERGUARD_Llm__Model) { "LLM-assisted ($($env:HANDLERGUARD_Llm__Model))" } else { 'deterministic (no LLM configured)' }
+$mode = if ($env:HANDLERGUARD_Llm__Endpoint) { "LLM-assisted ($(if ($env:HANDLERGUARD_Llm__Model) { $env:HANDLERGUARD_Llm__Model } else { 'qwen3:4b' }))" } else { 'deterministic (no LLM configured)' }
 Write-Host "==> Starting HandlerGuard at $url  |  diagnostics: $mode" -ForegroundColor Green
+$mail = if ($env:HANDLERGUARD_Email__Host -and $env:HANDLERGUARD_Email__From -and $env:HANDLERGUARD_Email__To) { 'on' } else { 'not set up' }
+Write-Host "    Monitoring agent: $(if ($env:HANDLERGUARD_Monitor__Enabled -eq 'false') { 'off' } else { 'on' })  |  incident email: $mail" -ForegroundColor DarkGray
 Write-Host '    Press Ctrl+C to stop. Data is stored in backend\HandlerGuard.Api\data\handlerguard.db' -ForegroundColor DarkGray
 
 if (-not $NoBrowser) {

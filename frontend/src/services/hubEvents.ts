@@ -8,4 +8,5 @@ export const HubEvents = {
   ReportReady: 'reportReady',
   RecoveryUpdated: 'recoveryUpdated',
   FaultChanged: 'faultChanged',
+  IncidentUpdated: 'incidentUpdated',
 } as const
