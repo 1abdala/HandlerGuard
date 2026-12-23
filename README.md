@@ -332,9 +332,25 @@ names, 8192 tokens of context and a longer time limit:
 The default limit is 120 seconds (`HANDLERGUARD_Monitor__ModelTimeoutSeconds`, at most 600). After that the rules stand
 alone. The email never waits for the model.
 
-**Accuracy has not been measured yet.** All 13 finished trial diagnoses were right, but they are one simulated case
-per fault, which says little about how often the model is right.
-`.\scripts\evaluate-model.ps1` measures it: three faults, ten runs each, with and without readable alarm names.
+**Accuracy.** `qwen3:4b-instruct` with `num_gpu 34`, 60 runs: three faults, ten new seeds each, once with readable alarm
+names and once with them hidden. Nothing was tuned for it.
+
+| Alarm names | Right | Wrong | Unsure | Failed | Evidence fully supports the answer | Only partly | Median time |
+|---|---|---|---|---|---|---|---|
+| Visible | 30 of 30 | 0 | 0 | 0 | 21 | 9 | 29 s |
+| Hidden | 30 of 30 | 0 | 0 | 0 | 22 | 8 | 38 s |
+
+- **Do not read this as "100% accurate".** The three simulated faults are easy to tell apart, and each raises one clear
+  signal. With hidden alarm names the model still saw which component raised the alarm. The rules also got 60 of 60.
+- **It was never tested on unclear cases**, so nothing is known about how it handles them. It said "high" confidence every
+  time, which therefore tells you nothing.
+- **Explanations are weaker than the answers.** Every number was real, but 17 answers also contained a poor argument. Nine
+  took a vacuum that was merely switched off at that moment as a sign of a leak. Four misreported an average. Four made
+  another claim that the data does not support. Many vision answers also speak of a timeout, although the camera was only slow.
+- The evidence was judged by an AI assistant (Claude) with rules written beforehand, not by an independent person.
+- One run was interrupted by Windows standby and is left out of the times. The slowest other run took 95 s.
+
+`.\scripts\evaluate-model.ps1` repeats the measurement.
 
 ### Email
 
@@ -486,8 +502,8 @@ Report: [docs/evaluation/robustness-results.md](docs/evaluation/robustness-resul
   reported as undetermined or low-confidence, not diagnosed.
 - **Evaluation scope:** the benchmarks use the same simulator family the rules were written against, and a plain
   alarm-code lookup already scores 85.8% to 95.8% on the three simulated faults (see [Evaluation](#evaluation)).
-- **The real model has not been scored.** Only a small trial was run, see [Monitoring agent](#monitoring-agent). The
-  automated tests use a fake model and a fake mail server.
+- **The real model was only measured on easy, simulated faults**, see [Monitoring agent](#monitoring-agent). The automated
+  tests use a fake model and a fake mail server.
 - **Alarm names help the model.** Codes such as `VAC_LEAK` nearly name the cause, as they can on real machines.
 - **Backend errors are only noticed, not diagnosed.** The model sees the error type and count, never the message.
 - **The monitor lives inside the app.** If the app stops, nobody watches and nothing is emailed.
