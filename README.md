@@ -423,7 +423,7 @@ Report: [docs/evaluation/robustness-results.md](docs/evaluation/robustness-resul
   alarm) or 115/120 (95.8%, first alarm raised) of the robustness runs. The three simulated faults are easy to tell
   apart once the machine has faulted, so the rule engine's accuracy margin over a lookup table is small. Its value is
   the evidence it assembles, a rule-based confidence score and abstention, and early warnings.
-- **No real LLM was available during development.** LLM answer quality has not been benchmarked. The LLM *plumbing* is
+- **The optional LLM explanations were never checked with a real model.** Their quality has not been benchmarked. The LLM *plumbing* is
   tested against a mock server (grounding rejection, tool abuse, server error, timeout, hang).
 
 ## Safety design
